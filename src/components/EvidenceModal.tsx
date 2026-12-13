@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from 'react';
 import { Download, FileText, X } from 'lucide-react';
-import { fetchEvidenceBlob } from '../api';
 import type { EvidenceItem } from '../types';
 
 interface EvidencePreviewModalProps {
@@ -15,27 +14,41 @@ export const EvidencePreviewModal: React.FC<EvidencePreviewModalProps> = ({ item
 
   useEffect(() => {
     let activeUrl: string | null = null;
+    let cancelled = false;
+
     if (!item) {
       setBlobUrl(null);
       return;
     }
 
+    if (!item.data_url) {
+      setBlobUrl(null);
+      setError('Data berkas bukti tidak tersedia.');
+      return;
+    }
+
     setLoading(true);
     setError('');
-    fetchEvidenceBlob(item.id)
-      .then(({ url }) => {
-        activeUrl = url;
-        setBlobUrl(url);
+    fetch(item.data_url)
+      .then((res) => res.blob())
+      .then((blob) => {
+        if (cancelled) return;
+        activeUrl = URL.createObjectURL(blob);
+        setBlobUrl(activeUrl);
       })
       .catch((err) => {
+        if (cancelled) return;
         setError(err instanceof Error ? err.message : 'Gagal memuat pratinjau berkas.');
       })
-      .finally(() => setLoading(false));
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
 
     return () => {
+      cancelled = true;
       if (activeUrl) URL.revokeObjectURL(activeUrl);
     };
-  }, [item?.id]);
+  }, [item?.id, item?.data_url]);
 
   if (!item) return null;
 

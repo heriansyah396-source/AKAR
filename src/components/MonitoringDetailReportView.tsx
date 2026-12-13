@@ -12,17 +12,22 @@ import {
   Sprout,
   Upload,
 } from 'lucide-react';
-import { apiRequest, downloadImportTemplate } from '../api';
+import {
+  getMonitoring,
+  updateFollowUp,
+  uploadMonitoringEvidence,
+} from '../services/firestoreService';
+import { downloadMonitoringDocx } from '../utils/wordDocx';
 import type { EvidenceItem, FollowUpStatus, MonitoringFull, User } from '../types';
 import { EvidencePreviewModal } from './EvidenceModal';
 import { ImportExportModal } from './ImportExportModal';
 
 interface MonitoringDetailReportViewProps {
   user: User;
-  monitoringId: number;
+  monitoringId: string;
   autoPrint?: boolean;
   onBack: () => void;
-  onEdit: (id: number) => void;
+  onEdit: (id: string) => void;
 }
 
 export const MonitoringDetailReportView: React.FC<MonitoringDetailReportViewProps> = ({
@@ -36,8 +41,8 @@ export const MonitoringDetailReportView: React.FC<MonitoringDetailReportViewProp
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [previewItem, setPreviewItem] = useState<EvidenceItem | null>(null);
-  const [savingDetailId, setSavingDetailId] = useState<number | null>(null);
-  const [uploadingDetailId, setUploadingDetailId] = useState<number | null>(null);
+  const [savingDetailId, setSavingDetailId] = useState<string | null>(null);
+  const [uploadingDetailId, setUploadingDetailId] = useState<string | null>(null);
   const [downloadingWord, setDownloadingWord] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
 
@@ -47,10 +52,8 @@ export const MonitoringDetailReportView: React.FC<MonitoringDetailReportViewProp
     setLoading(true);
     setError('');
     try {
-      const res = await apiRequest<{ monitoring: MonitoringFull }>(
-        `/monitoring/${monitoringId}`
-      );
-      setData(res.monitoring);
+      const res = await getMonitoring(monitoringId);
+      setData(res);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Gagal memuat detail pemantauan.');
     } finally {
@@ -59,7 +62,7 @@ export const MonitoringDetailReportView: React.FC<MonitoringDetailReportViewProp
   }
 
   useEffect(() => {
-    loadDetail();
+    void loadDetail();
   }, [monitoringId]);
 
   useEffect(() => {
@@ -74,7 +77,7 @@ export const MonitoringDetailReportView: React.FC<MonitoringDetailReportViewProp
     setDownloadingWord(true);
     setError('');
     try {
-      await downloadImportTemplate(data.id);
+      await downloadMonitoringDocx({ monitoring: data, user });
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Gagal mengunduh dokumen Word.');
     } finally {
@@ -83,20 +86,19 @@ export const MonitoringDetailReportView: React.FC<MonitoringDetailReportViewProp
   }
 
   async function handleQuickFollowUpUpdate(
-    detailId: number,
+    detailId: string,
+    aspectNumber: number,
     status: FollowUpStatus,
     followUpDate: string,
     actionNotes: string
   ) {
+    if (!data) return;
     setSavingDetailId(detailId);
     try {
-      await apiRequest(`/details/${detailId}/follow-up`, {
-        method: 'PUT',
-        body: JSON.stringify({
-          status,
-          follow_up_date: followUpDate,
-          action_notes: actionNotes,
-        }),
+      await updateFollowUp(data.id, aspectNumber, {
+        status,
+        follow_up_date: followUpDate,
+        action_notes: actionNotes,
       });
       await loadDetail();
     } catch (err) {
@@ -106,14 +108,16 @@ export const MonitoringDetailReportView: React.FC<MonitoringDetailReportViewProp
     }
   }
 
-  async function handleQuickUpload(detailId: number, fileList: FileList | null) {
-    if (!fileList || fileList.length === 0) return;
+  async function handleQuickUpload(
+    detailId: string,
+    aspectNumber: number,
+    fileList: FileList | null
+  ) {
+    if (!data || !fileList || fileList.length === 0) return;
     setUploadingDetailId(detailId);
     setError('');
     try {
-      const fd = new FormData();
-      fd.append('file', fileList[0]);
-      await apiRequest(`/details/${detailId}/evidence`, { method: 'POST', body: fd });
+      await uploadMonitoringEvidence(user, data.id, aspectNumber, fileList[0], '');
       await loadDetail();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Gagal mengunggah bukti.');
@@ -237,7 +241,7 @@ export const MonitoringDetailReportView: React.FC<MonitoringDetailReportViewProp
             </div>
           </div>
           <div className="text-right text-xs font-mono tabular-nums text-slate-600 shrink-0">
-            <div>ID #{String(data.id).padStart(4, '0')}</div>
+            <div>ID {data.id.slice(0, 8).toUpperCase()}</div>
             <div className="mt-0.5">{data.monitoring_date}</div>
           </div>
         </header>
@@ -378,7 +382,7 @@ export const MonitoringDetailReportView: React.FC<MonitoringDetailReportViewProp
                           accept=".jpg,.jpeg,.png,.webp,.pdf,.doc,.docx"
                           disabled={uploadingDetailId === d.id}
                           onChange={(e) => {
-                            handleQuickUpload(d.id, e.target.files);
+                            void handleQuickUpload(d.id, d.aspect_number, e.target.files);
                             e.target.value = '';
                           }}
                           className="hidden"
@@ -436,8 +440,9 @@ export const MonitoringDetailReportView: React.FC<MonitoringDetailReportViewProp
                           disabled={savingDetailId === d.id}
                           value={d.follow_up.status}
                           onChange={(e) =>
-                            handleQuickFollowUpUpdate(
+                            void handleQuickFollowUpUpdate(
                               d.id,
+                              d.aspect_number,
                               e.target.value as FollowUpStatus,
                               d.follow_up.follow_up_date || new Date().toISOString().slice(0, 10),
                               d.follow_up.action_notes
@@ -494,7 +499,9 @@ export const MonitoringDetailReportView: React.FC<MonitoringDetailReportViewProp
           </div>
 
           <div className="text-right">
-            <div className="text-slate-600">Observer ({data.supervisor_role === 'pengawas' ? 'Pengawas Sekolah' : 'Kepala Sekolah'}),</div>
+            <div className="text-slate-600">
+              Observer ({data.supervisor_role === 'pengawas' ? 'Pengawas Sekolah' : 'Kepala Sekolah'}),
+            </div>
             <div className="h-16" />
             <div className="font-bold text-slate-900 underline underline-offset-4">
               {data.supervisor_name}

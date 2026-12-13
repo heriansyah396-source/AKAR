@@ -1,0 +1,592 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---------- GLOBAL PRIMITIVES & RBAC HELPERS ----------
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function authEmail() {
+      return request.auth.token.email.lower();
+    }
+
+    function hasUserProfile() {
+      return isSignedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
+
+    function userProfile() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+
+    function isBootstrappedAdmin() {
+      return isBootstrappedAdminEmail();
+    }
+
+    function isBootstrappedAdminEmail() {
+      return isSignedIn() && authEmail() == 'heriansyah396@gmail.com';
+    }
+
+    function isPengawas() {
+      return isBootstrappedAdmin() || (hasUserProfile() && userProfile().role == 'pengawas');
+    }
+
+    function isKepalaSekolah() {
+      return hasUserProfile() && userProfile().role == 'kepala_sekolah';
+    }
+
+    function isGuru() {
+      return hasUserProfile() && userProfile().role == 'guru';
+    }
+
+    function userSchoolId() {
+      return userProfile().school_id;
+    }
+
+    function isSchoolManager(schoolId) {
+      return isPengawas() || (isKepalaSekolah() && userSchoolId() == schoolId);
+    }
+
+    // ---------- SCHEMA VALIDATION BLUEPRINTS ----------
+
+    function isValidUserInvite(data) {
+      return data.keys().hasAll([
+          'email', 'name', 'nip', 'role', 'school_id', 'school_name', 'teacher_id', 'createdBy', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'email', 'name', 'nip', 'role', 'school_id', 'school_name', 'teacher_id', 'createdBy', 'createdAt'
+        ])
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 150 && data.email == data.email.lower()
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && data.nip is string && data.nip.size() <= 40
+        && data.role in ['pengawas', 'kepala_sekolah', 'guru']
+        && data.school_id is string && data.school_id.size() <= 128
+        && data.school_name is string && data.school_name.size() <= 160
+        && data.teacher_id is string && data.teacher_id.size() <= 128
+        && data.createdBy is string && data.createdBy.size() <= 128;
+    }
+
+    function isValidUserProfile(data, uid) {
+      return data.keys().hasAll([
+          'uid', 'name', 'email', 'role', 'school_id', 'school_name', 'teacher_id', 'nip', 'inviteId', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'name', 'email', 'role', 'school_id', 'school_name', 'teacher_id', 'nip', 'inviteId', 'createdAt', 'updatedAt'
+        ])
+        && data.uid is string && data.uid == uid && data.uid.size() <= 128
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 150 && data.email == data.email.lower()
+        && data.role in ['pengawas', 'kepala_sekolah', 'guru']
+        && data.school_id is string && data.school_id.size() <= 128
+        && data.school_name is string && data.school_name.size() <= 160
+        && data.teacher_id is string && data.teacher_id.size() <= 128
+        && data.nip is string && data.nip.size() <= 40
+        && data.inviteId is string && data.inviteId.size() <= 128;
+    }
+
+    function isValidSchool(data) {
+      return data.keys().hasAll([
+          'npsn', 'name', 'level', 'address', 'district', 'principal_name', 'phone', 'createdBy', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'npsn', 'name', 'level', 'address', 'district', 'principal_name', 'phone', 'createdBy', 'createdAt', 'updatedAt'
+        ])
+        && data.npsn is string && data.npsn.size() >= 1 && data.npsn.size() <= 30
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 160
+        && data.level is string && data.level.size() >= 1 && data.level.size() <= 20
+        && data.address is string && data.address.size() >= 1 && data.address.size() <= 400
+        && data.district is string && data.district.size() <= 100
+        && data.principal_name is string && data.principal_name.size() <= 120
+        && data.phone is string && data.phone.size() <= 40
+        && data.createdBy is string && data.createdBy.size() <= 128;
+    }
+
+    function isValidTeacher(data) {
+      return data.keys().hasAll([
+          'school_id', 'school_name', 'nip', 'name', 'subject', 'grade_level', 'email', 'phone', 'user_id', 'createdBy', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'school_id', 'school_name', 'nip', 'name', 'subject', 'grade_level', 'email', 'phone', 'user_id', 'createdBy', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.school_id)
+        && data.school_name is string && data.school_name.size() <= 160
+        && data.nip is string && data.nip.size() <= 40
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && data.subject is string && data.subject.size() >= 1 && data.subject.size() <= 120
+        && data.grade_level is string && data.grade_level.size() <= 60
+        && data.email is string && data.email.size() <= 150 && data.email == data.email.lower()
+        && data.phone is string && data.phone.size() <= 40
+        && data.user_id is string && data.user_id.size() <= 128
+        && data.createdBy is string && data.createdBy.size() <= 128;
+    }
+
+    function isValidMonitoring(data) {
+      return data.keys().hasAll([
+          'school_id', 'school_name', 'school_npsn', 'school_level', 'school_address', 'school_district', 'principal_name',
+          'teacher_id', 'teacher_name', 'teacher_nip', 'teacher_subject', 'teacher_grade_level', 'teacher_email',
+          'supervisor_id', 'supervisor_name', 'supervisor_nip', 'supervisor_role',
+          'monitoring_date', 'academic_year', 'semester', 'subject_observed', 'topic', 'class_name',
+          'general_notes', 'conclusion', 'priority_issues', 'status', 'details',
+          'follow_up_done_count', 'evidence_count', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'school_id', 'school_name', 'school_npsn', 'school_level', 'school_address', 'school_district', 'principal_name',
+          'teacher_id', 'teacher_name', 'teacher_nip', 'teacher_subject', 'teacher_grade_level', 'teacher_email',
+          'supervisor_id', 'supervisor_name', 'supervisor_nip', 'supervisor_role',
+          'monitoring_date', 'academic_year', 'semester', 'subject_observed', 'topic', 'class_name',
+          'general_notes', 'conclusion', 'priority_issues', 'status', 'details',
+          'follow_up_done_count', 'evidence_count', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.school_id)
+        && data.school_name is string && data.school_name.size() <= 160
+        && data.school_npsn is string && data.school_npsn.size() <= 30
+        && data.school_level is string && data.school_level.size() <= 20
+        && data.school_address is string && data.school_address.size() <= 400
+        && data.school_district is string && data.school_district.size() <= 100
+        && data.principal_name is string && data.principal_name.size() <= 120
+        && isValidId(data.teacher_id)
+        && data.teacher_name is string && data.teacher_name.size() <= 120
+        && data.teacher_nip is string && data.teacher_nip.size() <= 40
+        && data.teacher_subject is string && data.teacher_subject.size() <= 120
+        && data.teacher_grade_level is string && data.teacher_grade_level.size() <= 60
+        && data.teacher_email is string && data.teacher_email.size() <= 150 && data.teacher_email == data.teacher_email.lower()
+        && data.supervisor_id is string && data.supervisor_id.size() <= 128
+        && data.supervisor_name is string && data.supervisor_name.size() <= 120
+        && data.supervisor_nip is string && data.supervisor_nip.size() <= 40
+        && data.supervisor_role in ['pengawas', 'kepala_sekolah', 'guru']
+        && data.monitoring_date is string && data.monitoring_date.size() >= 8 && data.monitoring_date.size() <= 20
+        && data.academic_year is string && data.academic_year.size() <= 30
+        && data.semester is string && data.semester.size() <= 20
+        && data.subject_observed is string && data.subject_observed.size() >= 1 && data.subject_observed.size() <= 140
+        && data.topic is string && data.topic.size() <= 250
+        && data.class_name is string && data.class_name.size() <= 60
+        && data.general_notes is string && data.general_notes.size() <= 4000
+        && data.conclusion is string && data.conclusion.size() <= 4000
+        && data.priority_issues is string && data.priority_issues.size() <= 4000
+        && data.status in ['draft', 'active', 'archived']
+        && data.details is list && data.details.size() == 7 && data.details[0] is map
+        && data.follow_up_done_count is int && data.follow_up_done_count >= 0 && data.follow_up_done_count <= 7
+        && data.evidence_count is int && data.evidence_count >= 0 && data.evidence_count <= 1000;
+    }
+
+    function isValidEvidence(data, monitoringId) {
+      return data.keys().hasAll([
+          'monitoring_id', 'aspect_number', 'original_name', 'file_type', 'mime_type',
+          'file_size', 'data_url', 'caption', 'uploaded_by', 'uploaded_by_name', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'monitoring_id', 'aspect_number', 'original_name', 'file_type', 'mime_type',
+          'file_size', 'data_url', 'caption', 'uploaded_by', 'uploaded_by_name', 'createdAt'
+        ])
+        && data.monitoring_id is string && data.monitoring_id == monitoringId
+        && data.aspect_number is int && data.aspect_number >= 1 && data.aspect_number <= 7
+        && data.original_name is string && data.original_name.size() >= 1 && data.original_name.size() <= 200
+        && data.file_type in ['image', 'pdf', 'doc']
+        && data.mime_type is string && data.mime_type.size() <= 120
+        && data.file_size is int && data.file_size > 0 && data.file_size <= 700000
+        && data.data_url is string && data.data_url.size() >= 10 && data.data_url.size() <= 960000
+        && data.caption is string && data.caption.size() <= 300
+        && data.uploaded_by is string && data.uploaded_by.size() <= 128
+        && data.uploaded_by_name is string && data.uploaded_by_name.size() <= 120;
+    }
+
+    function isValidCoaching(data) {
+      return data.keys().hasAll([
+          'school_id', 'school_name', 'school_npsn', 'school_level', 'school_address', 'principal_name',
+          'teacher_id', 'teacher_name', 'teacher_nip', 'teacher_email',
+          'supervisor_id', 'supervisor_name', 'supervisor_nip', 'supervisor_role',
+          'monitoring_id', 'session_date', 'subject_name', 'topic',
+          'task1_rows', 'coaching_opening', 'coaching_evidence_probe', 'coaching_gap_probe', 'coaching_alternatives',
+          'plan_priority', 'plan_agreed_steps', 'plan_support_needed', 'plan_success_indicators',
+          'plan_evidence_to_collect', 'plan_next_monitoring_date', 'products', 'individual_reflection',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'school_id', 'school_name', 'school_npsn', 'school_level', 'school_address', 'principal_name',
+          'teacher_id', 'teacher_name', 'teacher_nip', 'teacher_email',
+          'supervisor_id', 'supervisor_name', 'supervisor_nip', 'supervisor_role',
+          'monitoring_id', 'session_date', 'subject_name', 'topic',
+          'task1_rows', 'coaching_opening', 'coaching_evidence_probe', 'coaching_gap_probe', 'coaching_alternatives',
+          'plan_priority', 'plan_agreed_steps', 'plan_support_needed', 'plan_success_indicators',
+          'plan_evidence_to_collect', 'plan_next_monitoring_date', 'products', 'individual_reflection',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.school_id)
+        && data.school_name is string && data.school_name.size() <= 160
+        && data.school_npsn is string && data.school_npsn.size() <= 30
+        && data.school_level is string && data.school_level.size() <= 20
+        && data.school_address is string && data.school_address.size() <= 400
+        && data.principal_name is string && data.principal_name.size() <= 120
+        && isValidId(data.teacher_id)
+        && data.teacher_name is string && data.teacher_name.size() <= 120
+        && data.teacher_nip is string && data.teacher_nip.size() <= 40
+        && data.teacher_email is string && data.teacher_email.size() <= 150 && data.teacher_email == data.teacher_email.lower()
+        && data.supervisor_id is string && data.supervisor_id.size() <= 128
+        && data.supervisor_name is string && data.supervisor_name.size() <= 120
+        && data.supervisor_nip is string && data.supervisor_nip.size() <= 40
+        && data.supervisor_role in ['pengawas', 'kepala_sekolah', 'guru']
+        && data.monitoring_id is string && data.monitoring_id.size() <= 128
+        && data.session_date is string && data.session_date.size() >= 8 && data.session_date.size() <= 20
+        && data.subject_name is string && data.subject_name.size() <= 140
+        && data.topic is string && data.topic.size() <= 250
+        && data.task1_rows is list && data.task1_rows.size() == 7 && data.task1_rows[0] is map
+        && data.coaching_opening is string && data.coaching_opening.size() <= 3000
+        && data.coaching_evidence_probe is string && data.coaching_evidence_probe.size() <= 3000
+        && data.coaching_gap_probe is string && data.coaching_gap_probe.size() <= 3000
+        && data.coaching_alternatives is string && data.coaching_alternatives.size() <= 3000
+        && data.plan_priority is string && data.plan_priority.size() <= 2000
+        && data.plan_agreed_steps is string && data.plan_agreed_steps.size() <= 3000
+        && data.plan_support_needed is string && data.plan_support_needed.size() <= 2000
+        && data.plan_success_indicators is string && data.plan_success_indicators.size() <= 2000
+        && data.plan_evidence_to_collect is string && data.plan_evidence_to_collect.size() <= 2000
+        && data.plan_next_monitoring_date is string && data.plan_next_monitoring_date.size() <= 100
+        && data.products is list && data.products.size() == 4 && data.products[0] is map
+        && data.individual_reflection is string && data.individual_reflection.size() <= 5000;
+    }
+
+    function isValidComputational(data) {
+      return data.keys().hasAll([
+          'school_id', 'school_name', 'school_npsn', 'school_level', 'school_address', 'principal_name',
+          'teacher_id', 'teacher_name', 'teacher_nip', 'teacher_email',
+          'supervisor_id', 'supervisor_name', 'supervisor_nip', 'supervisor_role',
+          'monitoring_id', 'session_date', 'subject_name', 'class_name',
+          'supervision_case', 'ct_decomposition', 'ct_pattern_recognition',
+          'ct_abstraction', 'ct_algorithmic_thinking', 'reflection',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'school_id', 'school_name', 'school_npsn', 'school_level', 'school_address', 'principal_name',
+          'teacher_id', 'teacher_name', 'teacher_nip', 'teacher_email',
+          'supervisor_id', 'supervisor_name', 'supervisor_nip', 'supervisor_role',
+          'monitoring_id', 'session_date', 'subject_name', 'class_name',
+          'supervision_case', 'ct_decomposition', 'ct_pattern_recognition',
+          'ct_abstraction', 'ct_algorithmic_thinking', 'reflection',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.school_id)
+        && data.school_name is string && data.school_name.size() <= 160
+        && data.school_npsn is string && data.school_npsn.size() <= 30
+        && data.school_level is string && data.school_level.size() <= 20
+        && data.school_address is string && data.school_address.size() <= 400
+        && data.principal_name is string && data.principal_name.size() <= 120
+        && isValidId(data.teacher_id)
+        && data.teacher_name is string && data.teacher_name.size() <= 120
+        && data.teacher_nip is string && data.teacher_nip.size() <= 40
+        && data.teacher_email is string && data.teacher_email.size() <= 150 && data.teacher_email == data.teacher_email.lower()
+        && data.supervisor_id is string && data.supervisor_id.size() <= 128
+        && data.supervisor_name is string && data.supervisor_name.size() <= 120
+        && data.supervisor_nip is string && data.supervisor_nip.size() <= 40
+        && data.supervisor_role in ['pengawas', 'kepala_sekolah', 'guru']
+        && data.monitoring_id is string && data.monitoring_id.size() <= 128
+        && data.session_date is string && data.session_date.size() >= 8 && data.session_date.size() <= 20
+        && data.subject_name is string && data.subject_name.size() <= 140
+        && data.class_name is string && data.class_name.size() <= 60
+        && data.supervision_case is string && data.supervision_case.size() <= 5000
+        && data.ct_decomposition is string && data.ct_decomposition.size() <= 4000
+        && data.ct_pattern_recognition is string && data.ct_pattern_recognition.size() <= 4000
+        && data.ct_abstraction is string && data.ct_abstraction.size() <= 4000
+        && data.ct_algorithmic_thinking is string && data.ct_algorithmic_thinking.size() <= 4000
+        && data.reflection is string && data.reflection.size() <= 5000;
+    }
+
+    // ---------- COLLECTION RULES ----------
+
+    // 1. Connection Test Doc
+    match /test/connection {
+      allow get: if isSignedIn();
+      allow list, write: if false;
+    }
+
+    // 2. Pre-authorized Invites (PII isolated to Pengawas or matching verified email)
+    match /user_invites/{inviteId} {
+      allow get: if isValidId(inviteId) && (
+        isPengawas() || (isSignedIn() && existing().email == authEmail())
+      );
+      allow list: if isPengawas() || (isSignedIn() && existing().email == authEmail());
+      allow create: if isPengawas()
+        && isValidId(inviteId)
+        && isValidUserInvite(incoming())
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && (incoming().role == 'pengawas' || exists(/databases/$(database)/documents/schools/$(incoming().school_id)));
+      allow update: if isPengawas()
+        && isValidId(inviteId)
+        && isValidUserInvite(incoming())
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'nip', 'role', 'school_id', 'school_name', 'teacher_id']);
+      allow delete: if isPengawas() && isValidId(inviteId);
+    }
+
+    // 3. User Profiles (Strict PII isolation & No Self-Assigned Roles)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (
+        isPengawas() || (isSignedIn() && request.auth.uid == userId)
+      );
+      allow list: if isPengawas();
+      allow create: if isSignedIn()
+        && isValidId(userId)
+        && request.auth.uid == userId
+        && isValidUserProfile(incoming(), userId)
+        && incoming().email == authEmail()
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          (isBootstrappedAdmin() && incoming().role == 'pengawas' && incoming().school_id == '')
+          || (
+            isValidId(incoming().inviteId)
+            && exists(/databases/$(database)/documents/user_invites/$(incoming().inviteId))
+            && get(/databases/$(database)/documents/user_invites/$(incoming().inviteId)).data.email == authEmail()
+            && get(/databases/$(database)/documents/user_invites/$(incoming().inviteId)).data.role == incoming().role
+            && get(/databases/$(database)/documents/user_invites/$(incoming().inviteId)).data.school_id == incoming().school_id
+          )
+        );
+      allow update: if isSignedIn()
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().email == existing().email
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (isPengawas() && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'nip', 'role', 'school_id', 'school_name', 'teacher_id', 'updatedAt']))
+          || (request.auth.uid == userId && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'nip', 'updatedAt']))
+        );
+      allow delete: if isPengawas() && isValidId(userId) && userId != request.auth.uid;
+    }
+
+    // 4. Schools
+    match /schools/{schoolId} {
+      allow get: if isValidId(schoolId) && (
+        isPengawas() || (hasUserProfile() && userSchoolId() == schoolId)
+      );
+      allow list: if isPengawas();
+      allow create: if isPengawas()
+        && isValidId(schoolId)
+        && isValidSchool(incoming())
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isSchoolManager(schoolId)
+        && isValidId(schoolId)
+        && isValidSchool(incoming())
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (isPengawas() && incoming().diff(existing()).affectedKeys().hasOnly(['npsn', 'name', 'level', 'address', 'district', 'principal_name', 'phone', 'updatedAt']))
+          || (isKepalaSekolah() && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'level', 'address', 'district', 'principal_name', 'phone', 'updatedAt']))
+        );
+      allow delete: if isPengawas() && isValidId(schoolId);
+    }
+
+    // 5. Teachers
+    match /teachers/{teacherId} {
+      allow get: if isValidId(teacherId) && (
+        isPengawas()
+        || (isKepalaSekolah() && existing().school_id == userSchoolId())
+        || (isGuru() && existing().email == authEmail())
+      );
+      allow list: if isPengawas()
+        || (isKepalaSekolah() && existing().school_id == userSchoolId())
+        || (isGuru() && existing().email == authEmail());
+      allow create: if isSignedIn()
+        && isValidId(teacherId)
+        && isValidTeacher(incoming())
+        && isSchoolManager(incoming().school_id)
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/schools/$(incoming().school_id));
+      allow update: if isSignedIn()
+        && isValidId(teacherId)
+        && isValidTeacher(incoming())
+        && isSchoolManager(existing().school_id)
+        && incoming().school_id == existing().school_id
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'school_name', 'nip', 'name', 'subject', 'grade_level', 'email', 'phone', 'user_id', 'updatedAt'
+        ]);
+      allow delete: if isValidId(teacherId) && isSchoolManager(existing().school_id);
+    }
+
+    // 6. Monitoring & Evidences Subcollection
+    match /monitoring/{monitoringId} {
+      allow get: if isValidId(monitoringId) && (
+        isPengawas()
+        || (isKepalaSekolah() && existing().school_id == userSchoolId())
+        || (isGuru() && existing().teacher_email == authEmail())
+      );
+      allow list: if isPengawas()
+        || (isKepalaSekolah() && existing().school_id == userSchoolId())
+        || (isGuru() && existing().teacher_email == authEmail());
+      allow create: if isSignedIn()
+        && isValidId(monitoringId)
+        && isValidMonitoring(incoming())
+        && isSchoolManager(incoming().school_id)
+        && incoming().supervisor_id == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/schools/$(incoming().school_id))
+        && exists(/databases/$(database)/documents/teachers/$(incoming().teacher_id))
+        && get(/databases/$(database)/documents/teachers/$(incoming().teacher_id)).data.school_id == incoming().school_id;
+      allow update: if isSignedIn()
+        && isValidId(monitoringId)
+        && isValidMonitoring(incoming())
+        && incoming().school_id == existing().school_id
+        && incoming().teacher_id == existing().teacher_id
+        && incoming().supervisor_id == existing().supervisor_id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (existing().status != 'archived' || isPengawas())
+        && (
+          (isSchoolManager(existing().school_id) && incoming().diff(existing()).affectedKeys().hasOnly([
+            'school_name', 'school_npsn', 'school_level', 'school_address', 'school_district', 'principal_name',
+            'teacher_name', 'teacher_nip', 'teacher_subject', 'teacher_grade_level', 'teacher_email',
+            'monitoring_date', 'academic_year', 'semester', 'subject_observed', 'topic', 'class_name',
+            'general_notes', 'conclusion', 'priority_issues', 'status', 'details',
+            'follow_up_done_count', 'evidence_count', 'updatedAt'
+          ]))
+          || (isGuru() && existing().teacher_email == authEmail() && incoming().diff(existing()).affectedKeys().hasOnly([
+            'conclusion', 'priority_issues', 'details', 'follow_up_done_count', 'evidence_count', 'updatedAt'
+          ]))
+        );
+      allow delete: if isValidId(monitoringId) && isSchoolManager(existing().school_id);
+
+      match /evidences/{evidenceId} {
+        allow get: if isValidId(monitoringId) && isValidId(evidenceId) && (
+          isPengawas()
+          || (isKepalaSekolah() && get(/databases/$(database)/documents/monitoring/$(monitoringId)).data.school_id == userSchoolId())
+          || (isGuru() && get(/databases/$(database)/documents/monitoring/$(monitoringId)).data.teacher_email == authEmail())
+        );
+        allow list: if isValidId(monitoringId) && (
+          isPengawas()
+          || (isKepalaSekolah() && get(/databases/$(database)/documents/monitoring/$(monitoringId)).data.school_id == userSchoolId())
+          || (isGuru() && get(/databases/$(database)/documents/monitoring/$(monitoringId)).data.teacher_email == authEmail())
+        );
+        allow create: if isSignedIn()
+          && isValidId(monitoringId)
+          && isValidId(evidenceId)
+          && isValidEvidence(incoming(), monitoringId)
+          && incoming().uploaded_by == request.auth.uid
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/monitoring/$(monitoringId))
+          && (
+            isPengawas()
+            || (isKepalaSekolah() && get(/databases/$(database)/documents/monitoring/$(monitoringId)).data.school_id == userSchoolId())
+            || (isGuru() && get(/databases/$(database)/documents/monitoring/$(monitoringId)).data.teacher_email == authEmail())
+          );
+        allow update: if false;
+        allow delete: if isValidId(monitoringId) && isValidId(evidenceId) && (
+          isPengawas()
+          || (isKepalaSekolah() && get(/databases/$(database)/documents/monitoring/$(monitoringId)).data.school_id == userSchoolId())
+          || (isGuru() && existing().uploaded_by == request.auth.uid && get(/databases/$(database)/documents/monitoring/$(monitoringId)).data.teacher_email == authEmail())
+        );
+      }
+    }
+
+    // 7. Coaching Reflections
+    match /coaching_reflections/{coachingId} {
+      allow get: if isValidId(coachingId) && (
+        isPengawas()
+        || (isKepalaSekolah() && existing().school_id == userSchoolId())
+        || (isGuru() && existing().teacher_email == authEmail())
+      );
+      allow list: if isPengawas()
+        || (isKepalaSekolah() && existing().school_id == userSchoolId())
+        || (isGuru() && existing().teacher_email == authEmail());
+      allow create: if isSignedIn()
+        && isValidId(coachingId)
+        && isValidCoaching(incoming())
+        && isSchoolManager(incoming().school_id)
+        && incoming().supervisor_id == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/schools/$(incoming().school_id))
+        && exists(/databases/$(database)/documents/teachers/$(incoming().teacher_id))
+        && get(/databases/$(database)/documents/teachers/$(incoming().teacher_id)).data.school_id == incoming().school_id;
+      allow update: if isSignedIn()
+        && isValidId(coachingId)
+        && isValidCoaching(incoming())
+        && incoming().school_id == existing().school_id
+        && incoming().teacher_id == existing().teacher_id
+        && incoming().supervisor_id == existing().supervisor_id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (isSchoolManager(existing().school_id) && incoming().diff(existing()).affectedKeys().hasOnly([
+            'school_name', 'school_npsn', 'school_level', 'school_address', 'principal_name',
+            'teacher_name', 'teacher_nip', 'teacher_email', 'monitoring_id',
+            'session_date', 'subject_name', 'topic', 'task1_rows',
+            'coaching_opening', 'coaching_evidence_probe', 'coaching_gap_probe', 'coaching_alternatives',
+            'plan_priority', 'plan_agreed_steps', 'plan_support_needed', 'plan_success_indicators',
+            'plan_evidence_to_collect', 'plan_next_monitoring_date', 'products', 'individual_reflection',
+            'updatedAt'
+          ]))
+          || (isGuru() && existing().teacher_email == authEmail() && incoming().diff(existing()).affectedKeys().hasOnly([
+            'plan_agreed_steps', 'plan_evidence_to_collect', 'products', 'updatedAt'
+          ]))
+        );
+      allow delete: if isValidId(coachingId) && isSchoolManager(existing().school_id);
+    }
+
+    // 8. Computational Analyses
+    match /computational_analyses/{analysisId} {
+      allow get: if isValidId(analysisId) && (
+        isPengawas()
+        || (isKepalaSekolah() && existing().school_id == userSchoolId())
+        || (isGuru() && existing().teacher_email == authEmail())
+      );
+      allow list: if isPengawas()
+        || (isKepalaSekolah() && existing().school_id == userSchoolId())
+        || (isGuru() && existing().teacher_email == authEmail());
+      allow create: if isSignedIn()
+        && isValidId(analysisId)
+        && isValidComputational(incoming())
+        && isSchoolManager(incoming().school_id)
+        && incoming().supervisor_id == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/schools/$(incoming().school_id))
+        && exists(/databases/$(database)/documents/teachers/$(incoming().teacher_id))
+        && get(/databases/$(database)/documents/teachers/$(incoming().teacher_id)).data.school_id == incoming().school_id;
+      allow update: if isSignedIn()
+        && isValidId(analysisId)
+        && isValidComputational(incoming())
+        && isSchoolManager(existing().school_id)
+        && incoming().school_id == existing().school_id
+        && incoming().teacher_id == existing().teacher_id
+        && incoming().supervisor_id == existing().supervisor_id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'school_name', 'school_npsn', 'school_level', 'school_address', 'principal_name',
+          'teacher_name', 'teacher_nip', 'teacher_email', 'monitoring_id',
+          'session_date', 'subject_name', 'class_name',
+          'supervision_case', 'ct_decomposition', 'ct_pattern_recognition',
+          'ct_abstraction', 'ct_algorithmic_thinking', 'reflection', 'updatedAt'
+        ]);
+      allow delete: if isValidId(analysisId) && isSchoolManager(existing().school_id);
+    }
+  }
+}

@@ -1,12 +1,12 @@
 import React, { useEffect, useState } from 'react';
 import { ClipboardPlus, Pencil, Plus, Search, Trash2, Users, X } from 'lucide-react';
-import { apiRequest } from '../api';
+import { deleteTeacher, listSchools, listTeachers, saveTeacher } from '../services/firestoreService';
 import type { School, Teacher, User } from '../types';
 
 interface TeachersViewProps {
   user: User;
-  initialSchoolFilter?: number | null;
-  onCreateMonitoringForTeacher: (schoolId: number, teacherId: number) => void;
+  initialSchoolFilter?: string | null;
+  onCreateMonitoringForTeacher: (schoolId: string, teacherId: string) => void;
 }
 
 export const TeachersView: React.FC<TeachersViewProps> = ({
@@ -16,9 +16,7 @@ export const TeachersView: React.FC<TeachersViewProps> = ({
 }) => {
   const [teachers, setTeachers] = useState<Teacher[]>([]);
   const [schools, setSchools] = useState<School[]>([]);
-  const [schoolFilter, setSchoolFilter] = useState<string>(
-    initialSchoolFilter ? String(initialSchoolFilter) : ''
-  );
+  const [schoolFilter, setSchoolFilter] = useState<string>(initialSchoolFilter || '');
   const [query, setQuery] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -40,25 +38,26 @@ export const TeachersView: React.FC<TeachersViewProps> = ({
 
   useEffect(() => {
     if (initialSchoolFilter) {
-      setSchoolFilter(String(initialSchoolFilter));
+      setSchoolFilter(initialSchoolFilter);
     }
   }, [initialSchoolFilter]);
 
   useEffect(() => {
-    apiRequest<{ schools: School[] }>('/schools')
-      .then((res) => setSchools(res.schools))
+    listSchools(user)
+      .then((res) => setSchools(res))
       .catch(() => {});
-  }, []);
+  }, [user]);
 
   async function loadTeachers(search = query, sch = schoolFilter) {
     setLoading(true);
     setError('');
     try {
-      const params = new URLSearchParams();
-      if (search) params.set('q', search);
-      if (sch) params.set('school_id', sch);
-      const res = await apiRequest<{ teachers: Teacher[] }>(`/teachers?${params.toString()}`);
-      setTeachers(res.teachers);
+      const res = await listTeachers(user, {
+        q: search,
+        schoolId: sch || undefined,
+        includeCounts: true,
+      });
+      setTeachers(res);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Gagal memuat data guru.');
     } finally {
@@ -68,17 +67,17 @@ export const TeachersView: React.FC<TeachersViewProps> = ({
 
   useEffect(() => {
     const timer = setTimeout(() => {
-      loadTeachers(query, schoolFilter);
+      void loadTeachers(query, schoolFilter);
     }, 180);
     return () => clearTimeout(timer);
-  }, [query, schoolFilter]);
+  }, [query, schoolFilter, user]);
 
   function openCreateModal() {
     setEditing(null);
     setSchoolId(
       user.role === 'kepala_sekolah' && user.school_id
-        ? String(user.school_id)
-        : schoolFilter || (schools[0] ? String(schools[0].id) : '')
+        ? user.school_id
+        : schoolFilter || (schools[0] ? schools[0].id : '')
     );
     setNip('');
     setName('');
@@ -92,7 +91,7 @@ export const TeachersView: React.FC<TeachersViewProps> = ({
 
   function openEditModal(t: Teacher) {
     setEditing(t);
-    setSchoolId(String(t.school_id));
+    setSchoolId(t.school_id);
     setNip(t.nip);
     setName(t.name);
     setSubject(t.subject);
@@ -113,26 +112,18 @@ export const TeachersView: React.FC<TeachersViewProps> = ({
 
     setSaving(true);
     try {
-      const payload = {
-        school_id: Number(schoolId),
+      const selectedSchool = schools.find((s) => s.id === schoolId);
+      await saveTeacher(user, {
+        id: editing?.id || null,
+        school_id: schoolId,
+        school_name: selectedSchool?.name || '',
         nip: nip.trim(),
         name: name.trim(),
         subject: subject.trim(),
         grade_level: gradeLevel.trim(),
         email: email.trim(),
         phone: phone.trim(),
-      };
-      if (editing) {
-        await apiRequest(`/teachers/${editing.id}`, {
-          method: 'PUT',
-          body: JSON.stringify(payload),
-        });
-      } else {
-        await apiRequest('/teachers', {
-          method: 'POST',
-          body: JSON.stringify(payload),
-        });
-      }
+      });
       setModalOpen(false);
       await loadTeachers(query, schoolFilter);
     } catch (err) {
@@ -144,7 +135,7 @@ export const TeachersView: React.FC<TeachersViewProps> = ({
 
   async function handleDelete(t: Teacher) {
     try {
-      await apiRequest(`/teachers/${t.id}`, { method: 'DELETE' });
+      await deleteTeacher(t.id);
       await loadTeachers(query, schoolFilter);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Gagal menghapus data guru.');
@@ -328,7 +319,7 @@ export const TeachersView: React.FC<TeachersViewProps> = ({
                 <select
                   required
                   value={schoolId}
-                  disabled={user.role === 'kepala_sekolah'}
+                  disabled={Boolean(editing) || user.role === 'kepala_sekolah'}
                   onChange={(e) => setSchoolId(e.target.value)}
                   className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white disabled:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-[#0F2942]/20 focus:border-[#0F2942]"
                 >
@@ -398,13 +389,13 @@ export const TeachersView: React.FC<TeachersViewProps> = ({
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs font-medium text-slate-700 mb-1">
-                    Email Guru
+                    Email Google Guru
                   </label>
                   <input
                     type="email"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    placeholder="guru@sekolah.sch.id"
+                    placeholder="guru@gmail.com"
                     className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#0F2942]/20 focus:border-[#0F2942]"
                   />
                 </div>

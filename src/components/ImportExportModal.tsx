@@ -1,12 +1,23 @@
 import React, { useState } from 'react';
 import { CheckCircle2, Download, FileText, Upload, X } from 'lucide-react';
-import { downloadImportTemplate, importResultsFile, type ImportSummary } from '../api';
+import {
+  getMonitoring,
+  importMonitoringFromDocx,
+  listSchools,
+  listTeachers,
+} from '../services/firestoreService';
+import { downloadMonitoringDocx } from '../utils/wordDocx';
 import type { User } from '../types';
+
+interface ImportSummary {
+  createdMonitoringCount: number;
+  updatedDetailsCount: number;
+}
 
 interface ImportExportModalProps {
   open: boolean;
   user: User;
-  monitoringId?: number | null;
+  monitoringId?: string | null;
   onClose: () => void;
   onImported: () => void;
 }
@@ -30,7 +41,13 @@ export const ImportExportModal: React.FC<ImportExportModalProps> = ({
     setError('');
     setDownloading(true);
     try {
-      await downloadImportTemplate(monitoringId);
+      if (monitoringId) {
+        const monitoring = await getMonitoring(monitoringId);
+        await downloadMonitoringDocx({ monitoring, user });
+      } else {
+        const [schools, teachers] = await Promise.all([listSchools(user), listTeachers(user)]);
+        await downloadMonitoringDocx({ monitoring: null, user, schools, teachers });
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Gagal mengunduh format Word (.docx).');
     } finally {
@@ -49,7 +66,7 @@ export const ImportExportModal: React.FC<ImportExportModalProps> = ({
     setSummary(null);
     setImporting(true);
     try {
-      const res = await importResultsFile(selectedFile);
+      const res = await importMonitoringFromDocx(user, selectedFile);
       setSummary(res);
       setSelectedFile(null);
       onImported();
@@ -72,7 +89,7 @@ export const ImportExportModal: React.FC<ImportExportModalProps> = ({
               </h3>
               <p className="text-xs text-slate-500 truncate">
                 {monitoringId
-                  ? `Khusus Pemantauan ID #${String(monitoringId).padStart(4, '0')}`
+                  ? `Khusus Pemantauan ID ${monitoringId.slice(0, 8).toUpperCase()}`
                   : 'Format tabel 7 aspek + kesimpulan (5) & prioritas masalah (6)'}
               </p>
             </div>
@@ -115,7 +132,7 @@ export const ImportExportModal: React.FC<ImportExportModalProps> = ({
                 <span className="font-mono font-semibold tabular-nums">
                   {summary.updatedDetailsCount}
                 </span>{' '}
-                aspek pemantauan diperbarui ke database.
+                aspek pemantauan diperbarui ke database cloud.
               </p>
             </div>
           )}
@@ -164,9 +181,13 @@ export const ImportExportModal: React.FC<ImportExportModalProps> = ({
             <label className="block border border-dashed border-slate-300 hover:border-[#0F2942] rounded-lg p-4 text-center cursor-pointer bg-slate-50/70 transition-colors">
               <Upload className="w-5 h-5 text-slate-400 mx-auto mb-1.5" />
               <div className="text-xs font-medium text-slate-800">
-                {selectedFile ? selectedFile.name : 'Klik untuk memilih berkas Microsoft Word (.docx)'}
+                {selectedFile
+                  ? selectedFile.name
+                  : 'Klik untuk memilih berkas Microsoft Word (.docx)'}
               </div>
-              <div className="text-[11px] text-slate-500 mt-0.5">Maksimal 10 MB · Khusus format .docx</div>
+              <div className="text-[11px] text-slate-500 mt-0.5">
+                Maksimal 10 MB · Khusus format .docx
+              </div>
               <input
                 type="file"
                 accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"

@@ -9,15 +9,21 @@ import {
   Search,
   Trash2,
 } from 'lucide-react';
-import { apiRequest, downloadImportTemplate } from '../api';
+import {
+  deleteMonitoring,
+  getMonitoring,
+  listMonitoring,
+  listSchools,
+} from '../services/firestoreService';
+import { downloadMonitoringDocx } from '../utils/wordDocx';
 import type { MonitoringSummary, School, User } from '../types';
 import { ImportExportModal } from './ImportExportModal';
 
 interface MonitoringListViewProps {
   user: User;
   onCreateNew: () => void;
-  onViewDetail: (id: number) => void;
-  onEdit: (id: number) => void;
+  onViewDetail: (id: string) => void;
+  onEdit: (id: string) => void;
 }
 
 export const MonitoringListView: React.FC<MonitoringListViewProps> = ({
@@ -33,27 +39,25 @@ export const MonitoringListView: React.FC<MonitoringListViewProps> = ({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [importOpen, setImportOpen] = useState(false);
-  const [downloadingId, setDownloadingId] = useState<number | null>(null);
+  const [downloadingId, setDownloadingId] = useState<string | null>(null);
 
   const canCreateOrEdit = user.role === 'pengawas' || user.role === 'kepala_sekolah';
 
   useEffect(() => {
-    apiRequest<{ schools: School[] }>('/schools')
-      .then((res) => setSchools(res.schools))
+    listSchools(user)
+      .then((res) => setSchools(res))
       .catch(() => {});
-  }, []);
+  }, [user]);
 
   async function loadRecords(search = query, sch = schoolFilter) {
     setLoading(true);
     setError('');
     try {
-      const params = new URLSearchParams();
-      if (search) params.set('q', search);
-      if (sch) params.set('school_id', sch);
-      const res = await apiRequest<{ monitoring: MonitoringSummary[] }>(
-        `/monitoring?${params.toString()}`
-      );
-      setRecords(res.monitoring);
+      const res = await listMonitoring(user, {
+        q: search,
+        schoolId: sch || undefined,
+      });
+      setRecords(res);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Gagal memuat riwayat pemantauan.');
     } finally {
@@ -63,25 +67,26 @@ export const MonitoringListView: React.FC<MonitoringListViewProps> = ({
 
   useEffect(() => {
     const timer = setTimeout(() => {
-      loadRecords(query, schoolFilter);
+      void loadRecords(query, schoolFilter);
     }, 180);
     return () => clearTimeout(timer);
-  }, [query, schoolFilter]);
+  }, [query, schoolFilter, user]);
 
   async function handleDelete(item: MonitoringSummary) {
     try {
-      await apiRequest(`/monitoring/${item.id}`, { method: 'DELETE' });
+      await deleteMonitoring(item.id);
       await loadRecords(query, schoolFilter);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Gagal menghapus pemantauan.');
     }
   }
 
-  async function handleDownloadWord(id: number) {
+  async function handleDownloadWord(id: string) {
     setDownloadingId(id);
     setError('');
     try {
-      await downloadImportTemplate(id);
+      const monitoring = await getMonitoring(id);
+      await downloadMonitoringDocx({ monitoring, user, schools });
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Gagal mengunduh dokumen Word.');
     } finally {

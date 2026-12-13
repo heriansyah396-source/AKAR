@@ -9,13 +9,13 @@ import {
   Search,
   X,
 } from 'lucide-react';
-import { apiRequest } from '../api';
+import { listFollowUps, listSchools, updateFollowUp } from '../services/firestoreService';
 import type { FollowUpRow, FollowUpStatus, School, User } from '../types';
 import { ImportExportModal } from './ImportExportModal';
 
 interface FollowUpsViewProps {
   user: User;
-  onOpenMonitoring: (monitoringId: number) => void;
+  onOpenMonitoring: (monitoringId: string) => void;
 }
 
 const STATUS_TABS: Array<{ label: string; value: string }> = [
@@ -42,23 +42,20 @@ export const FollowUpsView: React.FC<FollowUpsViewProps> = ({ user, onOpenMonito
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
-    apiRequest<{ schools: School[] }>('/schools')
-      .then((res) => setSchools(res.schools))
+    listSchools(user)
+      .then((res) => setSchools(res))
       .catch(() => {});
-  }, []);
+  }, [user]);
 
   async function loadFollowUps() {
     setLoading(true);
     setError('');
     try {
-      const params = new URLSearchParams();
-      if (statusFilter) params.set('status', statusFilter);
-      if (schoolFilter) params.set('school_id', schoolFilter);
-      if (query) params.set('q', query);
-      const res = await apiRequest<{ followUps: FollowUpRow[] }>(
-        `/follow-ups?${params.toString()}`
-      );
-      setItems(res.followUps);
+      const rows = await listFollowUps(user, {
+        status: statusFilter || undefined,
+        q: query || undefined,
+      });
+      setItems(schoolFilter ? rows.filter((r) => r.school_id === schoolFilter) : rows);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Gagal memuat daftar tindak lanjut.');
     } finally {
@@ -68,10 +65,10 @@ export const FollowUpsView: React.FC<FollowUpsViewProps> = ({ user, onOpenMonito
 
   useEffect(() => {
     const timer = setTimeout(() => {
-      loadFollowUps();
+      void loadFollowUps();
     }, 180);
     return () => clearTimeout(timer);
-  }, [statusFilter, schoolFilter, query]);
+  }, [statusFilter, schoolFilter, query, user]);
 
   function openEdit(row: FollowUpRow) {
     setEditingRow(row);
@@ -86,13 +83,10 @@ export const FollowUpsView: React.FC<FollowUpsViewProps> = ({ user, onOpenMonito
     setSaving(true);
     setError('');
     try {
-      await apiRequest(`/details/${editingRow.monitoring_detail_id}/follow-up`, {
-        method: 'PUT',
-        body: JSON.stringify({
-          status: editStatus,
-          follow_up_date: editDate,
-          action_notes: editNotes.trim(),
-        }),
+      await updateFollowUp(editingRow.monitoring_id, editingRow.aspect_number, {
+        status: editStatus,
+        follow_up_date: editDate,
+        action_notes: editNotes.trim(),
       });
       setEditingRow(null);
       await loadFollowUps();
@@ -305,9 +299,7 @@ export const FollowUpsView: React.FC<FollowUpsViewProps> = ({ user, onOpenMonito
             <form onSubmit={handleSave} className="p-6 space-y-4">
               <div className="p-3.5 rounded-lg bg-slate-50 border border-slate-200 text-xs text-slate-700 space-y-1">
                 <div className="font-semibold text-slate-900">{editingRow.aspect_name}</div>
-                <p>
-                  Rencana perbaikan: {editingRow.improvement_plan || 'Belum dicatat.'}
-                </p>
+                <p>Rencana perbaikan: {editingRow.improvement_plan || 'Belum dicatat.'}</p>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

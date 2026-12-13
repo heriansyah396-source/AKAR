@@ -9,7 +9,7 @@ import {
   Plus,
   Users,
 } from 'lucide-react';
-import { apiRequest } from '../api';
+import { getDashboardData } from '../services/firestoreService';
 import type { DashboardData, User } from '../types';
 
 interface DashboardViewProps {
@@ -18,7 +18,7 @@ interface DashboardViewProps {
   onGoToSchools: () => void;
   onGoToTeachers: () => void;
   onGoToFollowUps: () => void;
-  onViewMonitoring: (id: number) => void;
+  onViewMonitoring: (id: string) => void;
 }
 
 export const DashboardView: React.FC<DashboardViewProps> = ({
@@ -36,13 +36,13 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   useEffect(() => {
     setLoading(true);
     setError('');
-    apiRequest<DashboardData>('/dashboard')
+    getDashboardData(user)
       .then((res) => setData(res))
       .catch((err) =>
         setError(err instanceof Error ? err.message : 'Gagal memuat ringkasan dashboard.')
       )
       .finally(() => setLoading(false));
-  }, []);
+  }, [user]);
 
   const canCreate = user.role === 'pengawas' || user.role === 'kepala_sekolah';
 
@@ -115,7 +115,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           </h2>
           <p className="text-sm text-slate-600 mt-1">
             Menguatkan Akar Pembelajaran, Menumbuhkan Dampak pada Murid — seluruh angka bersumber
-            langsung dari basis data aktual.
+            langsung dari database cloud online.
           </p>
         </div>
 

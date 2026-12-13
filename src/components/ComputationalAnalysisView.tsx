@@ -14,9 +14,15 @@ import {
   Trash2,
 } from 'lucide-react';
 import {
-  apiRequest,
-  downloadComputationalDocx,
-} from '../api';
+  deleteComputational,
+  getComputational,
+  listComputational,
+  listMonitoring,
+  listSchools,
+  listTeachers,
+  saveComputational,
+} from '../services/firestoreService';
+import { downloadComputationalDocx } from '../utils/wordDocx';
 import {
   CT_REFLECTION_PROMPT,
   CT_STAGES_LIST,
@@ -35,8 +41,8 @@ interface ComputationalAnalysisViewProps {
 type ViewMode =
   | { kind: 'list' }
   | { kind: 'create' }
-  | { kind: 'edit'; id: number }
-  | { kind: 'detail'; id: number };
+  | { kind: 'edit'; id: string }
+  | { kind: 'detail'; id: string };
 
 export const ComputationalAnalysisView: React.FC<ComputationalAnalysisViewProps> = ({ user }) => {
   const [mode, setMode] = useState<ViewMode>({ kind: 'list' });
@@ -49,14 +55,14 @@ export const ComputationalAnalysisView: React.FC<ComputationalAnalysisViewProps>
   const [query, setQuery] = useState('');
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [downloadingId, setDownloadingId] = useState<number | null>(null);
+  const [downloadingId, setDownloadingId] = useState<string | null>(null);
   const [importOpen, setImportOpen] = useState(false);
   const [error, setError] = useState('');
   const [detailItem, setDetailItem] = useState<ComputationalAnalysis | null>(null);
 
   // Form state
   const [schoolId, setSchoolId] = useState(
-    user.role === 'kepala_sekolah' && user.school_id ? String(user.school_id) : ''
+    user.role === 'kepala_sekolah' && user.school_id ? user.school_id : ''
   );
   const [teacherId, setTeacherId] = useState('');
   const [monitoringId, setMonitoringId] = useState('');
@@ -73,30 +79,21 @@ export const ComputationalAnalysisView: React.FC<ComputationalAnalysisViewProps>
   const canCreateOrEdit = user.role === 'pengawas' || user.role === 'kepala_sekolah';
 
   useEffect(() => {
-    Promise.all([
-      apiRequest<{ schools: School[] }>('/schools'),
-      apiRequest<{ teachers: Teacher[] }>('/teachers'),
-      apiRequest<{ monitoring: MonitoringSummary[] }>('/monitoring'),
-    ])
+    Promise.all([listSchools(user), listTeachers(user), listMonitoring(user)])
       .then(([sRes, tRes, mRes]) => {
-        setSchools(sRes.schools);
-        setTeachers(tRes.teachers);
-        setMonitorings(mRes.monitoring);
+        setSchools(sRes);
+        setTeachers(tRes);
+        setMonitorings(mRes);
       })
       .catch(() => {});
-  }, []);
+  }, [user]);
 
   async function loadList(search = query, sch = schoolFilter) {
     setLoading(true);
     setError('');
     try {
-      const params = new URLSearchParams();
-      if (search) params.set('q', search);
-      if (sch) params.set('school_id', sch);
-      const res = await apiRequest<{ items: ComputationalAnalysis[] }>(
-        `/computational?${params.toString()}`
-      );
-      setItems(res.items);
+      const res = await listComputational(user, search);
+      setItems(sch ? res.filter((item) => item.school_id === sch) : res);
     } catch (err) {
       setError(
         err instanceof Error ? err.message : 'Gagal memuat data analisis komputasional.'
@@ -109,10 +106,10 @@ export const ComputationalAnalysisView: React.FC<ComputationalAnalysisViewProps>
   useEffect(() => {
     if (mode.kind !== 'list') return;
     const timer = setTimeout(() => {
-      loadList(query, schoolFilter);
+      void loadList(query, schoolFilter);
     }, 180);
     return () => clearTimeout(timer);
-  }, [query, schoolFilter, mode.kind]);
+  }, [query, schoolFilter, mode.kind, user]);
 
   function resetForm() {
     setSchoolId(user.role === 'kepala_sekolah' && user.school_id ? String(user.school_id) : '');
@@ -151,22 +148,22 @@ export const ComputationalAnalysisView: React.FC<ComputationalAnalysisViewProps>
     setMode({ kind: 'create' });
   }
 
-  async function openEdit(id: number) {
+  async function openEdit(id: string) {
     setError('');
     try {
-      const res = await apiRequest<{ item: ComputationalAnalysis }>(`/computational/${id}`);
-      populateFormFromItem(res.item);
+      const item = await getComputational(id);
+      populateFormFromItem(item);
       setMode({ kind: 'edit', id });
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Gagal membuka analisis.');
     }
   }
 
-  async function openDetail(id: number) {
+  async function openDetail(id: string) {
     setError('');
     try {
-      const res = await apiRequest<{ item: ComputationalAnalysis }>(`/computational/${id}`);
-      setDetailItem(res.item);
+      const item = await getComputational(id);
+      setDetailItem(item);
       setMode({ kind: 'detail', id });
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Gagal memuat detail analisis.');
@@ -176,18 +173,19 @@ export const ComputationalAnalysisView: React.FC<ComputationalAnalysisViewProps>
   async function handleDelete(item: ComputationalAnalysis) {
     setError('');
     try {
-      await apiRequest(`/computational/${item.id}`, { method: 'DELETE' });
+      await deleteComputational(item.id);
       await loadList(query, schoolFilter);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Gagal menghapus analisis.');
     }
   }
 
-  async function handleDownloadWord(id: number) {
+  async function handleDownloadWord(id: string) {
     setDownloadingId(id);
     setError('');
     try {
-      await downloadComputationalDocx(id);
+      const item = await getComputational(id);
+      await downloadComputationalDocx(item);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Gagal mengunduh dokumen Word.');
     } finally {
@@ -284,10 +282,11 @@ export const ComputationalAnalysisView: React.FC<ComputationalAnalysisViewProps>
 
     setSaving(true);
     try {
-      const payload = {
-        school_id: Number(schoolId),
-        teacher_id: Number(teacherId),
-        monitoring_id: monitoringId ? Number(monitoringId) : null,
+      const saved = await saveComputational(user, {
+        id: mode.kind === 'edit' ? mode.id : null,
+        school_id: schoolId,
+        teacher_id: teacherId,
+        monitoring_id: monitoringId || null,
         session_date: sessionDate,
         subject_name: subjectName.trim(),
         class_name: className.trim(),
@@ -297,28 +296,10 @@ export const ComputationalAnalysisView: React.FC<ComputationalAnalysisViewProps>
         ct_abstraction: ctAbstraction.trim(),
         ct_algorithmic_thinking: ctAlgorithmicThinking.trim(),
         reflection: reflection.trim(),
-      };
-
-      let saved: ComputationalAnalysis;
-      if (mode.kind === 'edit') {
-        const res = await apiRequest<{ item: ComputationalAnalysis }>(
-          `/computational/${mode.id}`,
-          {
-            method: 'PUT',
-            body: JSON.stringify(payload),
-          }
-        );
-        saved = res.item;
-      } else {
-        const res = await apiRequest<{ item: ComputationalAnalysis }>('/computational', {
-          method: 'POST',
-          body: JSON.stringify(payload),
-        });
-        saved = res.item;
-      }
+      });
 
       if (afterSave === 'word') {
-        await downloadComputationalDocx(saved.id);
+        await downloadComputationalDocx(saved);
       }
 
       setDetailItem(saved);
@@ -446,7 +427,7 @@ export const ComputationalAnalysisView: React.FC<ComputationalAnalysisViewProps>
               </div>
             </div>
             <div className="text-right text-xs font-mono tabular-nums text-slate-600 shrink-0">
-              <div>ID #{String(detailItem.id).padStart(4, '0')}</div>
+              <div>ID {detailItem.id.slice(0, 8).toUpperCase()}</div>
               <div className="mt-0.5">{detailItem.session_date}</div>
             </div>
           </header>

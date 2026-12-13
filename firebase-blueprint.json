@@ -1,0 +1,339 @@
+{
+  "entities": {
+    "UserInvite": {
+      "title": "UserInvite",
+      "description": "Pre-authorized role and school assignment created by Pengawas Sekolah for Google Sign-In onboarding.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Lowercase email address authorized to register",
+          "maxLength": 150
+        },
+        "name": {
+          "type": "string",
+          "description": "Full display name",
+          "maxLength": 120
+        },
+        "nip": {
+          "type": "string",
+          "description": "Employee ID (NIP)",
+          "maxLength": 40
+        },
+        "role": {
+          "type": "string",
+          "enum": ["pengawas", "kepala_sekolah", "guru"],
+          "description": "Assigned RBAC role"
+        },
+        "school_id": {
+          "type": "string",
+          "description": "Assigned school document ID or empty for pengawas",
+          "maxLength": 128
+        },
+        "school_name": {
+          "type": "string",
+          "description": "Assigned school display name",
+          "maxLength": 160
+        },
+        "teacher_id": {
+          "type": "string",
+          "description": "Optional linked teacher document ID",
+          "maxLength": 128
+        },
+        "createdBy": {
+          "type": "string",
+          "description": "UID of Pengawas who created the invite",
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["email", "name", "nip", "role", "school_id", "school_name", "teacher_id", "createdBy", "createdAt"]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated AKAR user profile with RBAC role and school binding.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID",
+          "maxLength": 128
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 150
+        },
+        "role": {
+          "type": "string",
+          "enum": ["pengawas", "kepala_sekolah", "guru"]
+        },
+        "school_id": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "school_name": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "teacher_id": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "nip": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "inviteId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "name", "email", "role", "school_id", "school_name", "teacher_id", "nip", "inviteId", "createdAt", "updatedAt"]
+    },
+    "School": {
+      "title": "School",
+      "description": "Supervised educational unit (satuan pendidikan).",
+      "type": "object",
+      "properties": {
+        "npsn": { "type": "string", "maxLength": 30 },
+        "name": { "type": "string", "maxLength": 160 },
+        "level": { "type": "string", "maxLength": 20 },
+        "address": { "type": "string", "maxLength": 400 },
+        "district": { "type": "string", "maxLength": 100 },
+        "principal_name": { "type": "string", "maxLength": 120 },
+        "phone": { "type": "string", "maxLength": 40 },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["npsn", "name", "level", "address", "district", "principal_name", "phone", "createdBy", "createdAt", "updatedAt"]
+    },
+    "Teacher": {
+      "title": "Teacher",
+      "description": "Teacher record linked to a school for PM & KKA supervision.",
+      "type": "object",
+      "properties": {
+        "school_id": { "type": "string", "maxLength": 128 },
+        "school_name": { "type": "string", "maxLength": 160 },
+        "nip": { "type": "string", "maxLength": 40 },
+        "name": { "type": "string", "maxLength": 120 },
+        "subject": { "type": "string", "maxLength": 120 },
+        "grade_level": { "type": "string", "maxLength": 60 },
+        "email": { "type": "string", "maxLength": 150 },
+        "phone": { "type": "string", "maxLength": 40 },
+        "user_id": { "type": "string", "maxLength": 128 },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["school_id", "school_name", "nip", "name", "subject", "grade_level", "email", "phone", "user_id", "createdBy", "createdAt", "updatedAt"]
+    },
+    "Monitoring": {
+      "title": "Monitoring",
+      "description": "7-aspect academic monitoring session for Pembelajaran Mendalam (PM) & KKA.",
+      "type": "object",
+      "properties": {
+        "school_id": { "type": "string", "maxLength": 128 },
+        "school_name": { "type": "string", "maxLength": 160 },
+        "school_npsn": { "type": "string", "maxLength": 30 },
+        "school_level": { "type": "string", "maxLength": 20 },
+        "school_address": { "type": "string", "maxLength": 400 },
+        "school_district": { "type": "string", "maxLength": 100 },
+        "principal_name": { "type": "string", "maxLength": 120 },
+        "teacher_id": { "type": "string", "maxLength": 128 },
+        "teacher_name": { "type": "string", "maxLength": 120 },
+        "teacher_nip": { "type": "string", "maxLength": 40 },
+        "teacher_subject": { "type": "string", "maxLength": 120 },
+        "teacher_grade_level": { "type": "string", "maxLength": 60 },
+        "teacher_email": { "type": "string", "maxLength": 150 },
+        "supervisor_id": { "type": "string", "maxLength": 128 },
+        "supervisor_name": { "type": "string", "maxLength": 120 },
+        "supervisor_nip": { "type": "string", "maxLength": 40 },
+        "supervisor_role": { "type": "string", "enum": ["pengawas", "kepala_sekolah", "guru"] },
+        "monitoring_date": { "type": "string", "maxLength": 20 },
+        "academic_year": { "type": "string", "maxLength": 30 },
+        "semester": { "type": "string", "maxLength": 20 },
+        "subject_observed": { "type": "string", "maxLength": 140 },
+        "topic": { "type": "string", "maxLength": 250 },
+        "class_name": { "type": "string", "maxLength": 60 },
+        "general_notes": { "type": "string", "maxLength": 4000 },
+        "conclusion": { "type": "string", "maxLength": 4000 },
+        "priority_issues": { "type": "string", "maxLength": 4000 },
+        "status": { "type": "string", "enum": ["draft", "active", "archived"] },
+        "details": { "type": "array", "description": "Bounded 7 aspect detail objects" },
+        "follow_up_done_count": { "type": "integer" },
+        "evidence_count": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "school_id", "school_name", "school_npsn", "school_level", "school_address", "school_district", "principal_name",
+        "teacher_id", "teacher_name", "teacher_nip", "teacher_subject", "teacher_grade_level", "teacher_email",
+        "supervisor_id", "supervisor_name", "supervisor_nip", "supervisor_role",
+        "monitoring_date", "academic_year", "semester", "subject_observed", "topic", "class_name",
+        "general_notes", "conclusion", "priority_issues", "status", "details",
+        "follow_up_done_count", "evidence_count", "createdAt", "updatedAt"
+      ]
+    },
+    "MonitoringEvidence": {
+      "title": "MonitoringEvidence",
+      "description": "Empirical evidence file attached to a monitoring aspect.",
+      "type": "object",
+      "properties": {
+        "monitoring_id": { "type": "string", "maxLength": 128 },
+        "aspect_number": { "type": "integer" },
+        "original_name": { "type": "string", "maxLength": 200 },
+        "file_type": { "type": "string", "enum": ["image", "pdf", "doc"] },
+        "mime_type": { "type": "string", "maxLength": 120 },
+        "file_size": { "type": "integer" },
+        "data_url": { "type": "string", "maxLength": 960000 },
+        "caption": { "type": "string", "maxLength": 300 },
+        "uploaded_by": { "type": "string", "maxLength": 128 },
+        "uploaded_by_name": { "type": "string", "maxLength": 120 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["monitoring_id", "aspect_number", "original_name", "file_type", "mime_type", "file_size", "data_url", "caption", "uploaded_by", "uploaded_by_name", "createdAt"]
+    },
+    "CoachingReflection": {
+      "title": "CoachingReflection",
+      "description": "Supervisor coaching, action plan (Tugas 1-3), products, and individual reflection.",
+      "type": "object",
+      "properties": {
+        "school_id": { "type": "string", "maxLength": 128 },
+        "school_name": { "type": "string", "maxLength": 160 },
+        "school_npsn": { "type": "string", "maxLength": 30 },
+        "school_level": { "type": "string", "maxLength": 20 },
+        "school_address": { "type": "string", "maxLength": 400 },
+        "principal_name": { "type": "string", "maxLength": 120 },
+        "teacher_id": { "type": "string", "maxLength": 128 },
+        "teacher_name": { "type": "string", "maxLength": 120 },
+        "teacher_nip": { "type": "string", "maxLength": 40 },
+        "teacher_email": { "type": "string", "maxLength": 150 },
+        "supervisor_id": { "type": "string", "maxLength": 128 },
+        "supervisor_name": { "type": "string", "maxLength": 120 },
+        "supervisor_nip": { "type": "string", "maxLength": 40 },
+        "supervisor_role": { "type": "string", "enum": ["pengawas", "kepala_sekolah", "guru"] },
+        "monitoring_id": { "type": "string", "maxLength": 128 },
+        "session_date": { "type": "string", "maxLength": 20 },
+        "subject_name": { "type": "string", "maxLength": 140 },
+        "topic": { "type": "string", "maxLength": 250 },
+        "task1_rows": { "type": "array", "description": "7 rows of gap analysis" },
+        "coaching_opening": { "type": "string", "maxLength": 3000 },
+        "coaching_evidence_probe": { "type": "string", "maxLength": 3000 },
+        "coaching_gap_probe": { "type": "string", "maxLength": 3000 },
+        "coaching_alternatives": { "type": "string", "maxLength": 3000 },
+        "plan_priority": { "type": "string", "maxLength": 2000 },
+        "plan_agreed_steps": { "type": "string", "maxLength": 3000 },
+        "plan_support_needed": { "type": "string", "maxLength": 2000 },
+        "plan_success_indicators": { "type": "string", "maxLength": 2000 },
+        "plan_evidence_to_collect": { "type": "string", "maxLength": 2000 },
+        "plan_next_monitoring_date": { "type": "string", "maxLength": 100 },
+        "products": { "type": "array", "description": "4 product items" },
+        "individual_reflection": { "type": "string", "maxLength": 5000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "school_id", "school_name", "school_npsn", "school_level", "school_address", "principal_name",
+        "teacher_id", "teacher_name", "teacher_nip", "teacher_email",
+        "supervisor_id", "supervisor_name", "supervisor_nip", "supervisor_role",
+        "monitoring_id", "session_date", "subject_name", "topic",
+        "task1_rows", "coaching_opening", "coaching_evidence_probe", "coaching_gap_probe", "coaching_alternatives",
+        "plan_priority", "plan_agreed_steps", "plan_support_needed", "plan_success_indicators", "plan_evidence_to_collect", "plan_next_monitoring_date",
+        "products", "individual_reflection", "createdAt", "updatedAt"
+      ]
+    },
+    "ComputationalAnalysis": {
+      "title": "ComputationalAnalysis",
+      "description": "Computational Thinking problem-solving analysis (supervision case, 4 CT stages, reflection).",
+      "type": "object",
+      "properties": {
+        "school_id": { "type": "string", "maxLength": 128 },
+        "school_name": { "type": "string", "maxLength": 160 },
+        "school_npsn": { "type": "string", "maxLength": 30 },
+        "school_level": { "type": "string", "maxLength": 20 },
+        "school_address": { "type": "string", "maxLength": 400 },
+        "principal_name": { "type": "string", "maxLength": 120 },
+        "teacher_id": { "type": "string", "maxLength": 128 },
+        "teacher_name": { "type": "string", "maxLength": 120 },
+        "teacher_nip": { "type": "string", "maxLength": 40 },
+        "teacher_email": { "type": "string", "maxLength": 150 },
+        "supervisor_id": { "type": "string", "maxLength": 128 },
+        "supervisor_name": { "type": "string", "maxLength": 120 },
+        "supervisor_nip": { "type": "string", "maxLength": 40 },
+        "supervisor_role": { "type": "string", "enum": ["pengawas", "kepala_sekolah", "guru"] },
+        "monitoring_id": { "type": "string", "maxLength": 128 },
+        "session_date": { "type": "string", "maxLength": 20 },
+        "subject_name": { "type": "string", "maxLength": 140 },
+        "class_name": { "type": "string", "maxLength": 60 },
+        "supervision_case": { "type": "string", "maxLength": 5000 },
+        "ct_decomposition": { "type": "string", "maxLength": 4000 },
+        "ct_pattern_recognition": { "type": "string", "maxLength": 4000 },
+        "ct_abstraction": { "type": "string", "maxLength": 4000 },
+        "ct_algorithmic_thinking": { "type": "string", "maxLength": 4000 },
+        "reflection": { "type": "string", "maxLength": 5000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "school_id", "school_name", "school_npsn", "school_level", "school_address", "principal_name",
+        "teacher_id", "teacher_name", "teacher_nip", "teacher_email",
+        "supervisor_id", "supervisor_name", "supervisor_nip", "supervisor_role",
+        "monitoring_id", "session_date", "subject_name", "class_name",
+        "supervision_case", "ct_decomposition", "ct_pattern_recognition", "ct_abstraction", "ct_algorithmic_thinking", "reflection",
+        "createdAt", "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/user_invites/{inviteId}": {
+      "schema": { "$ref": "#/entities/UserInvite" },
+      "description": "Pre-authorized account invites created by Pengawas Sekolah."
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Authenticated user profile with RBAC role and school binding."
+    },
+    "/schools/{schoolId}": {
+      "schema": { "$ref": "#/entities/School" },
+      "description": "Supervised schools master data."
+    },
+    "/teachers/{teacherId}": {
+      "schema": { "$ref": "#/entities/Teacher" },
+      "description": "Teachers master data linked to schools."
+    },
+    "/monitoring/{monitoringId}": {
+      "schema": { "$ref": "#/entities/Monitoring" },
+      "description": "7-aspect academic monitoring records and follow-ups."
+    },
+    "/monitoring/{monitoringId}/evidences/{evidenceId}": {
+      "schema": { "$ref": "#/entities/MonitoringEvidence" },
+      "description": "Empirical evidence attachments stored safely under monitoring subcollection."
+    },
+    "/coaching_reflections/{coachingId}": {
+      "schema": { "$ref": "#/entities/CoachingReflection" },
+      "description": "Coaching & reflection records (Tugas 1, Tugas 2, Tugas 3, E, F)."
+    },
+    "/computational_analyses/{analysisId}": {
+      "schema": { "$ref": "#/entities/ComputationalAnalysis" },
+      "description": "Computational Thinking case analyses (Telaah Kasus, 4 CT Stages, Refleksi)."
+    }
+  }
+}

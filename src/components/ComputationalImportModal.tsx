@@ -1,18 +1,26 @@
 import React, { useState } from 'react';
 import { CheckCircle2, Download, FileText, Upload, X } from 'lucide-react';
 import {
-  downloadComputationalTemplate,
-  importComputationalDocx,
-  type ComputationalImportSummary,
-} from '../api';
+  getComputational,
+  importComputationalFromDocx,
+  listSchools,
+  listTeachers,
+} from '../services/firestoreService';
+import { downloadComputationalDocx } from '../utils/wordDocx';
 import type { User } from '../types';
+
+interface ComputationalImportSummary {
+  id: string;
+  createdCount: number;
+  updatedCount: number;
+}
 
 interface ComputationalImportModalProps {
   open: boolean;
   user: User;
-  analysisId?: number | null;
+  analysisId?: string | null;
   onClose: () => void;
-  onImported: (importedId: number) => void;
+  onImported: (importedId: string) => void;
 }
 
 export const ComputationalImportModal: React.FC<ComputationalImportModalProps> = ({
@@ -36,7 +44,41 @@ export const ComputationalImportModal: React.FC<ComputationalImportModalProps> =
     setError('');
     setDownloading(true);
     try {
-      await downloadComputationalTemplate(analysisId);
+      if (analysisId) {
+        const item = await getComputational(analysisId);
+        await downloadComputationalDocx(item, true);
+      } else {
+        const [schools, teachers] = await Promise.all([listSchools(user), listTeachers(user)]);
+        const firstSchool =
+          user.role === 'kepala_sekolah' && user.school_id
+            ? schools.find((s) => s.id === user.school_id) || schools[0]
+            : schools[0];
+        const firstTeacher = firstSchool
+          ? teachers.find((t) => t.school_id === firstSchool.id) || teachers[0]
+          : teachers[0];
+
+        await downloadComputationalDocx(
+          {
+            schoolDisplay: firstSchool
+              ? `${firstSchool.name}${firstSchool.npsn ? ` (${firstSchool.npsn})` : ''}`
+              : 'Nama Sekolah (NPSN)',
+            teacherDisplay: firstTeacher
+              ? `${firstTeacher.name}${firstTeacher.nip ? ` (${firstTeacher.nip})` : ''}`
+              : 'Nama Guru (NIP)',
+            sessionDate: new Date().toISOString().slice(0, 10),
+            subjectName: firstTeacher?.subject || '',
+            className: firstTeacher?.grade_level || '',
+            supervisorName: user.name,
+            supervisionCase: '',
+            ctDecomposition: '',
+            ctPatternRecognition: '',
+            ctAbstraction: '',
+            ctAlgorithmicThinking: '',
+            reflection: '',
+          },
+          true
+        );
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Gagal mengunduh format Word (.docx).');
     } finally {
@@ -55,7 +97,7 @@ export const ComputationalImportModal: React.FC<ComputationalImportModalProps> =
     setSummary(null);
     setImporting(true);
     try {
-      const res = await importComputationalDocx(selectedFile);
+      const res = await importComputationalFromDocx(user, selectedFile);
       setSummary(res);
       setSelectedFile(null);
       onImported(res.id);
@@ -78,7 +120,7 @@ export const ComputationalImportModal: React.FC<ComputationalImportModalProps> =
               </h3>
               <p className="text-xs text-slate-500 truncate">
                 {analysisId
-                  ? `Khusus Analisis ID #${String(analysisId).padStart(4, '0')}`
+                  ? `Khusus Analisis ID ${analysisId.slice(0, 8).toUpperCase()}`
                   : 'Telaah Kasus Kepengawasan, 4 Tahapan CT & Refleksi'}
               </p>
             </div>
@@ -112,7 +154,7 @@ export const ComputationalImportModal: React.FC<ComputationalImportModalProps> =
               <p>
                 {summary.createdCount > 0
                   ? 'Lembar analisis pemecahan masalah baru berhasil dibuat dari dokumen Word.'
-                  : `Lembar analisis ID #${String(summary.id).padStart(4, '0')} berhasil diperbarui.`}
+                  : `Lembar analisis ID ${summary.id.slice(0, 8).toUpperCase()} berhasil diperbarui.`}
               </p>
             </div>
           )}

@@ -13,12 +13,20 @@ import {
   Trash2,
   Upload,
 } from 'lucide-react';
-import { apiRequest, downloadImportTemplate } from '../api';
+import { MONITORING_ASPECTS } from '../data/instruments';
+import {
+  deleteMonitoringEvidence,
+  getMonitoring,
+  listSchools,
+  listTeachers,
+  saveMonitoring,
+  uploadMonitoringEvidence,
+} from '../services/firestoreService';
+import { downloadMonitoringDocx } from '../utils/wordDocx';
 import type {
   EvidenceItem,
   EvidenceStatus,
   FollowUpStatus,
-  InstrumentAspect,
   MonitoringFull,
   School,
   Teacher,
@@ -30,15 +38,15 @@ type SavePostAction = 'detail' | 'pdf' | 'word';
 
 interface MonitoringFormViewProps {
   user: User;
-  monitoringId?: number | null;
-  presetSchoolId?: number | null;
-  presetTeacherId?: number | null;
+  monitoringId?: string | null;
+  presetSchoolId?: string | null;
+  presetTeacherId?: string | null;
   onCancel: () => void;
-  onSaved: (monitoringId: number, afterSave?: SavePostAction) => void;
+  onSaved: (monitoringId: string, afterSave?: SavePostAction) => void;
 }
 
 interface AspectDraftState {
-  detailId?: number;
+  detailId?: string;
   aspect_number: number;
   aspect_name: string;
   short_title: string;
@@ -48,6 +56,7 @@ interface AspectDraftState {
   critical_notes: string;
   improvement_plan: string;
   has_evidence: EvidenceStatus;
+  evidence_notes: string;
   follow_up_status: FollowUpStatus;
   follow_up_date: string;
   action_notes: string;
@@ -75,12 +84,10 @@ export const MonitoringFormView: React.FC<MonitoringFormViewProps> = ({
 
   const [schoolId, setSchoolId] = useState<string>(
     user.role === 'kepala_sekolah' && user.school_id
-      ? String(user.school_id)
-      : presetSchoolId
-      ? String(presetSchoolId)
-      : ''
+      ? user.school_id
+      : presetSchoolId || ''
   );
-  const [teacherId, setTeacherId] = useState<string>(presetTeacherId ? String(presetTeacherId) : '');
+  const [teacherId, setTeacherId] = useState<string>(presetTeacherId || '');
   const [monitoringDate, setMonitoringDate] = useState<string>(
     new Date().toISOString().slice(0, 10)
   );
@@ -101,21 +108,14 @@ export const MonitoringFormView: React.FC<MonitoringFormViewProps> = ({
       setLoading(true);
       setError('');
       try {
-        const [sRes, tRes, iRes] = await Promise.all([
-          apiRequest<{ schools: School[] }>('/schools'),
-          apiRequest<{ teachers: Teacher[] }>('/teachers'),
-          apiRequest<{ aspects: InstrumentAspect[] }>('/instruments'),
-        ]);
-        setSchools(sRes.schools);
-        setTeachers(tRes.teachers);
+        const [sRes, tRes] = await Promise.all([listSchools(user), listTeachers(user)]);
+        setSchools(sRes);
+        setTeachers(tRes);
 
         if (monitoringId) {
-          const mRes = await apiRequest<{ monitoring: MonitoringFull }>(
-            `/monitoring/${monitoringId}`
-          );
-          const m = mRes.monitoring;
-          setSchoolId(String(m.school_id));
-          setTeacherId(String(m.teacher_id));
+          const m = await getMonitoring(monitoringId);
+          setSchoolId(m.school_id);
+          setTeacherId(m.teacher_id);
           setMonitoringDate(m.monitoring_date);
           setAcademicYear(m.academic_year);
           setSemester(m.semester);
@@ -137,6 +137,7 @@ export const MonitoringFormView: React.FC<MonitoringFormViewProps> = ({
               critical_notes: d.critical_notes,
               improvement_plan: d.improvement_plan,
               has_evidence: d.has_evidence,
+              evidence_notes: d.evidence_notes || '',
               follow_up_status: d.follow_up.status,
               follow_up_date: d.follow_up.follow_up_date,
               action_notes: d.follow_up.action_notes,
@@ -146,7 +147,7 @@ export const MonitoringFormView: React.FC<MonitoringFormViewProps> = ({
           );
         } else {
           setAspects(
-            iRes.aspects.map((a) => ({
+            MONITORING_ASPECTS.map((a) => ({
               aspect_number: a.aspectNumber,
               aspect_name: a.aspectName,
               short_title: a.shortTitle,
@@ -156,6 +157,7 @@ export const MonitoringFormView: React.FC<MonitoringFormViewProps> = ({
               critical_notes: '',
               improvement_plan: '',
               has_evidence: 'Belum Ada',
+              evidence_notes: '',
               follow_up_status: 'Belum Dilaksanakan',
               follow_up_date: '',
               action_notes: '',
@@ -165,10 +167,10 @@ export const MonitoringFormView: React.FC<MonitoringFormViewProps> = ({
           );
 
           if (presetTeacherId) {
-            const t = tRes.teachers.find((item) => item.id === presetTeacherId);
+            const t = tRes.find((item) => item.id === presetTeacherId);
             if (t) {
-              setSchoolId(String(t.school_id));
-              setTeacherId(String(t.id));
+              setSchoolId(t.school_id);
+              setTeacherId(t.id);
               setSubjectObserved(t.subject);
               setClassName(t.grade_level);
             }
@@ -180,24 +182,22 @@ export const MonitoringFormView: React.FC<MonitoringFormViewProps> = ({
         setLoading(false);
       }
     }
-    init();
-  }, [monitoringId, presetSchoolId, presetTeacherId]);
+    void init();
+  }, [monitoringId, presetSchoolId, presetTeacherId, user]);
 
-  const filteredTeachers = teachers.filter((t) =>
-    schoolId ? String(t.school_id) === schoolId : true
-  );
+  const filteredTeachers = teachers.filter((t) => (schoolId ? t.school_id === schoolId : true));
 
   function handleSchoolChange(nextSchoolId: string) {
     setSchoolId(nextSchoolId);
-    const currentTeacher = teachers.find((t) => String(t.id) === teacherId);
-    if (currentTeacher && String(currentTeacher.school_id) !== nextSchoolId) {
+    const currentTeacher = teachers.find((t) => t.id === teacherId);
+    if (currentTeacher && currentTeacher.school_id !== nextSchoolId) {
       setTeacherId('');
     }
   }
 
   function handleTeacherChange(nextTeacherId: string) {
     setTeacherId(nextTeacherId);
-    const found = teachers.find((t) => String(t.id) === nextTeacherId);
+    const found = teachers.find((t) => t.id === nextTeacherId);
     if (found) {
       if (!subjectObserved) setSubjectObserved(found.subject);
       if (!className && found.grade_level) setClassName(found.grade_level);
@@ -234,17 +234,16 @@ export const MonitoringFormView: React.FC<MonitoringFormViewProps> = ({
     const target = aspects.find((a) => a.aspect_number === aspectNum);
     if (!target) return;
 
-    if (target.detailId) {
-      // Upload immediately to backend
+    if (monitoringId) {
       setUploadingAspect(aspectNum);
       setError('');
       try {
-        const fd = new FormData();
-        fd.append('file', file);
-        if (caption) fd.append('caption', caption);
-        const res = await apiRequest<{ evidence: EvidenceItem }>(
-          `/details/${target.detailId}/evidence`,
-          { method: 'POST', body: fd }
+        const evidence = await uploadMonitoringEvidence(
+          user,
+          monitoringId,
+          aspectNum,
+          file,
+          caption
         );
         setAspects((prev) =>
           prev.map((a) =>
@@ -252,7 +251,7 @@ export const MonitoringFormView: React.FC<MonitoringFormViewProps> = ({
               ? {
                   ...a,
                   has_evidence: 'Ada',
-                  evidence: [res.evidence, ...a.evidence],
+                  evidence: [evidence, ...a.evidence],
                 }
               : a
           )
@@ -264,7 +263,6 @@ export const MonitoringFormView: React.FC<MonitoringFormViewProps> = ({
         setUploadingAspect(null);
       }
     } else {
-      // Queue for upload immediately after creating monitoring
       setAspects((prev) =>
         prev.map((a) =>
           a.aspect_number === aspectNum
@@ -295,22 +293,20 @@ export const MonitoringFormView: React.FC<MonitoringFormViewProps> = ({
     );
   }
 
-  async function deleteUploadedEvidence(aspectNum: number, evidenceId: number) {
+  async function handleDeleteUploadedEvidence(aspectNum: number, evidenceId: string) {
+    if (!monitoringId) return;
     try {
-      const res = await apiRequest<{ ok: boolean; remainingCount: number }>(
-        `/evidence/${evidenceId}`,
-        { method: 'DELETE' }
-      );
+      await deleteMonitoringEvidence(monitoringId, aspectNum, evidenceId);
       setAspects((prev) =>
-        prev.map((a) =>
-          a.aspect_number === aspectNum
-            ? {
-                ...a,
-                evidence: a.evidence.filter((e) => e.id !== evidenceId),
-                has_evidence: res.remainingCount === 0 ? 'Belum Ada' : 'Ada',
-              }
-            : a
-        )
+        prev.map((a) => {
+          if (a.aspect_number !== aspectNum) return a;
+          const remaining = a.evidence.filter((e) => e.id !== evidenceId);
+          return {
+            ...a,
+            evidence: remaining,
+            has_evidence: remaining.length === 0 && !a.evidence_notes ? 'Belum Ada' : 'Ada',
+          };
+        })
       );
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Gagal menghapus berkas bukti.');
@@ -328,9 +324,10 @@ export const MonitoringFormView: React.FC<MonitoringFormViewProps> = ({
 
     setSaving(true);
     try {
-      const payload = {
-        school_id: Number(schoolId),
-        teacher_id: Number(teacherId),
+      let savedMonitoring: MonitoringFull = await saveMonitoring(user, {
+        id: isEditing ? monitoringId : null,
+        school_id: schoolId,
+        teacher_id: teacherId,
         monitoring_date: monitoringDate,
         academic_year: academicYear.trim(),
         semester,
@@ -340,54 +337,43 @@ export const MonitoringFormView: React.FC<MonitoringFormViewProps> = ({
         general_notes: generalNotes.trim(),
         conclusion: conclusion.trim(),
         priority_issues: priorityIssues.trim(),
-        status: 'completed',
-        aspects: aspects.map((a) => ({
+        status: 'active',
+        details: aspects.map((a) => ({
           aspect_number: a.aspect_number,
           guiding_questions_checked: a.guiding_questions_checked,
           critical_notes: a.critical_notes.trim(),
           improvement_plan: a.improvement_plan.trim(),
           has_evidence: a.has_evidence,
+          evidence_notes: a.evidence_notes,
+          evidence_count: a.evidence.length,
           follow_up_status: a.follow_up_status,
           follow_up_date: a.follow_up_date,
           action_notes: a.action_notes.trim(),
         })),
-      };
+      });
 
-      let savedMonitoring: MonitoringFull;
-      if (isEditing && monitoringId) {
-        const res = await apiRequest<{ monitoring: MonitoringFull }>(
-          `/monitoring/${monitoringId}`,
-          { method: 'PUT', body: JSON.stringify(payload) }
-        );
-        savedMonitoring = res.monitoring;
-      } else {
-        const res = await apiRequest<{ monitoring: MonitoringFull }>('/monitoring', {
-          method: 'POST',
-          body: JSON.stringify(payload),
-        });
-        savedMonitoring = res.monitoring;
-
-        // Upload any queued files per aspect
+      if (!isEditing) {
+        let uploadedAny = false;
         for (const a of aspects) {
           if (a.pendingFiles.length === 0) continue;
-          const detailMatch = savedMonitoring.details.find(
-            (d) => d.aspect_number === a.aspect_number
-          );
-          if (!detailMatch) continue;
           for (const pf of a.pendingFiles) {
-            const fd = new FormData();
-            fd.append('file', pf.file);
-            if (pf.caption) fd.append('caption', pf.caption);
-            await apiRequest(`/details/${detailMatch.id}/evidence`, {
-              method: 'POST',
-              body: fd,
-            });
+            await uploadMonitoringEvidence(
+              user,
+              savedMonitoring.id,
+              a.aspect_number,
+              pf.file,
+              pf.caption
+            );
+            uploadedAny = true;
           }
+        }
+        if (uploadedAny) {
+          savedMonitoring = await getMonitoring(savedMonitoring.id);
         }
       }
 
       if (afterSave === 'word') {
-        await downloadImportTemplate(savedMonitoring.id);
+        await downloadMonitoringDocx({ monitoring: savedMonitoring, user, schools });
       }
       onSaved(savedMonitoring.id, afterSave);
     } catch (err) {
@@ -752,7 +738,7 @@ export const MonitoringFormView: React.FC<MonitoringFormViewProps> = ({
                       accept=".jpg,.jpeg,.png,.webp,.pdf,.doc,.docx"
                       disabled={uploadingAspect === aspect.aspect_number}
                       onChange={(e) => {
-                        handleFileSelect(aspect.aspect_number, e.target.files);
+                        void handleFileSelect(aspect.aspect_number, e.target.files);
                         e.target.value = '';
                       }}
                       className="hidden"
@@ -760,7 +746,7 @@ export const MonitoringFormView: React.FC<MonitoringFormViewProps> = ({
                   </label>
                 </div>
                 <p className="text-[11px] text-slate-500">
-                  Format: Foto (JPG/PNG/WEBP), PDF, DOC, atau DOCX. Maksimal 10 MB per berkas.
+                  Format: Foto (JPG/PNG/WEBP dikompres otomatis ke cloud), PDF/DOC/DOCX (maks. 650 KB).
                 </p>
 
                 {(aspect.evidence.length > 0 || aspect.pendingFiles.length > 0) && (
@@ -796,7 +782,7 @@ export const MonitoringFormView: React.FC<MonitoringFormViewProps> = ({
                           </button>
                           <button
                             type="button"
-                            onClick={() => deleteUploadedEvidence(aspect.aspect_number, ev.id)}
+                            onClick={() => void handleDeleteUploadedEvidence(aspect.aspect_number, ev.id)}
                             className="p-1 rounded text-red-600 hover:bg-red-50"
                             title="Hapus Bukti"
                           >
@@ -896,14 +882,16 @@ export const MonitoringFormView: React.FC<MonitoringFormViewProps> = ({
             Kesimpulan & Prioritas Masalah Satuan Pendidikan
           </h3>
           <p className="text-xs text-slate-500 mt-0.5">
-            Sintesis temuan tujuh aspek untuk menentukan masalah dan prioritas pembenahan yang berdampak langsung pada murid.
+            Sintesis temuan tujuh aspek untuk menentukan masalah dan prioritas pembenahan yang
+            berdampak langsung pada murid.
           </p>
         </div>
 
         <div className="space-y-4">
           <div>
             <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-              5. Kesimpulan berdasarkan temuan tersebut untuk menentukan masalah yang dihadapi satuan pendidikan
+              5. Kesimpulan berdasarkan temuan tersebut untuk menentukan masalah yang dihadapi
+              satuan pendidikan
             </label>
             <textarea
               rows={3}
@@ -916,7 +904,8 @@ export const MonitoringFormView: React.FC<MonitoringFormViewProps> = ({
 
           <div>
             <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-              6. Prioritas masalah yang perlu segera dibenahi agar implementasi PM dan KKA berdampak langsung pada murid
+              6. Prioritas masalah yang perlu segera dibenahi agar implementasi PM dan KKA berdampak
+              langsung pada murid
             </label>
             <textarea
               rows={3}

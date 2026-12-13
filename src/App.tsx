@@ -1,5 +1,13 @@
-import { useState } from 'react';
-import { apiRequest, setAuthToken } from './api';
+import { useEffect, useState } from 'react';
+import { Sprout } from 'lucide-react';
+import {
+  logOut,
+  reloadCurrentUser,
+  resolveOrProvisionCurrentUser,
+  subscribeAuthState,
+  UninvitedGoogleAccountError,
+  UnverifiedEmailError,
+} from './firebase';
 import type { User } from './types';
 import { AuthScreen } from './components/AuthScreen';
 import { Layout, type NavSection } from './components/Layout';
@@ -16,31 +24,90 @@ import { ComputationalAnalysisView } from './components/ComputationalAnalysisVie
 
 type MonitoringSubView =
   | { mode: 'list' }
-  | { mode: 'create'; presetSchoolId?: number | null; presetTeacherId?: number | null }
-  | { mode: 'edit'; monitoringId: number }
-  | { mode: 'detail'; monitoringId: number; autoPrint?: boolean };
+  | { mode: 'create'; presetSchoolId?: string | null; presetTeacherId?: string | null }
+  | { mode: 'edit'; monitoringId: string }
+  | { mode: 'detail'; monitoringId: string; autoPrint?: boolean };
 
 export default function App() {
   const [user, setUser] = useState<User | null>(null);
+  const [authLoading, setAuthLoading] = useState(true);
+  const [authError, setAuthError] = useState('');
+  const [pendingVerificationEmail, setPendingVerificationEmail] = useState('');
 
   const [activeNav, setActiveNav] = useState<NavSection>('dashboard');
-  const [teacherSchoolFilter, setTeacherSchoolFilter] = useState<number | null>(null);
+  const [teacherSchoolFilter, setTeacherSchoolFilter] = useState<string | null>(null);
   const [monitoringView, setMonitoringView] = useState<MonitoringSubView>({ mode: 'list' });
 
-  function handleAuthenticated(loggedInUser: User) {
-    setUser(loggedInUser);
-    setActiveNav('dashboard');
-    setMonitoringView({ mode: 'list' });
+  async function syncAuthenticatedFirebaseUser(
+    firebaseUser: NonNullable<Parameters<Parameters<typeof subscribeAuthState>[0]>[0]>
+  ) {
+    setAuthLoading(true);
+    setAuthError('');
+    try {
+      const profile = await resolveOrProvisionCurrentUser(firebaseUser);
+      setPendingVerificationEmail('');
+      setUser(profile);
+      setActiveNav('dashboard');
+      setMonitoringView({ mode: 'list' });
+    } catch (err) {
+      if (err instanceof UnverifiedEmailError) {
+        setPendingVerificationEmail(err.email);
+        setUser(null);
+      } else {
+        setPendingVerificationEmail('');
+        if (err instanceof UninvitedGoogleAccountError) {
+          setAuthError(err.message);
+        } else {
+          setAuthError(
+            err instanceof Error
+              ? err.message
+              : 'Gagal menghubungkan akun dengan database cloud.'
+          );
+        }
+        setUser(null);
+        try {
+          await logOut();
+        } catch {
+          // ignore
+        }
+      }
+    } finally {
+      setAuthLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    const unsubscribe = subscribeAuthState(async (firebaseUser) => {
+      if (!firebaseUser) {
+        setUser(null);
+        setPendingVerificationEmail('');
+        setAuthLoading(false);
+        return;
+      }
+      await syncAuthenticatedFirebaseUser(firebaseUser);
+    });
+
+    return () => unsubscribe();
+  }, []);
+
+  async function handleRecheckVerification() {
+    const refreshed = await reloadCurrentUser();
+    if (!refreshed) {
+      setPendingVerificationEmail('');
+      return;
+    }
+    await syncAuthenticatedFirebaseUser(refreshed);
   }
 
   async function handleLogout() {
     try {
-      await apiRequest('/auth/logout', { method: 'POST' });
+      await logOut();
     } catch {
       // ignore
     }
-    setAuthToken(null);
     setUser(null);
+    setPendingVerificationEmail('');
+    setAuthError('');
   }
 
   function handleNavigate(section: NavSection) {
@@ -77,8 +144,30 @@ export default function App() {
     }
   }
 
+  if (authLoading) {
+    return (
+      <div className="min-h-screen bg-slate-50 flex flex-col items-center justify-center p-6 text-center">
+        <div className="w-12 h-12 rounded-xl bg-[#0F2942] flex items-center justify-center mb-4">
+          <Sprout className="w-6 h-6 text-emerald-400 animate-pulse" />
+        </div>
+        <h2 className="text-base font-bold text-[#0F2942]">Menghubungkan Database Cloud AKAR...</h2>
+        <p className="text-xs text-slate-500 mt-1">
+          Memverifikasi sesi akun Google dan menyinkronkan data online.
+        </p>
+      </div>
+    );
+  }
+
   if (!user) {
-    return <AuthScreen onAuthenticated={handleAuthenticated} />;
+    return (
+      <AuthScreen
+        externalError={authError}
+        pendingVerificationEmail={pendingVerificationEmail}
+        onRecheckVerification={handleRecheckVerification}
+        onCancelVerification={handleLogout}
+        onClearExternalError={() => setAuthError('')}
+      />
+    );
   }
 
   return (

@@ -16,7 +16,16 @@ import {
   Square,
   Trash2,
 } from 'lucide-react';
-import { apiRequest, downloadCoachingDocx } from '../api';
+import {
+  deleteCoaching,
+  getCoaching,
+  listCoaching,
+  listMonitoring,
+  listSchools,
+  listTeachers,
+  saveCoaching,
+} from '../services/firestoreService';
+import { downloadCoachingDocx } from '../utils/wordDocx';
 import { CoachingImportModal } from './CoachingImportModal';
 import {
   COACHING_PRODUCTS_LIST,
@@ -37,8 +46,8 @@ interface CoachingReflectionsViewProps {
 type ViewMode =
   | { kind: 'list' }
   | { kind: 'create' }
-  | { kind: 'edit'; id: number }
-  | { kind: 'detail'; id: number };
+  | { kind: 'edit'; id: string }
+  | { kind: 'detail'; id: string };
 
 function buildDefaultTask1Rows(): CoachingTask1Row[] {
   return COACHING_TASK1_ASPECTS.map((a) => ({
@@ -73,12 +82,12 @@ export const CoachingReflectionsView: React.FC<CoachingReflectionsViewProps> = (
 
   // Form & detail states
   const [saving, setSaving] = useState(false);
-  const [downloadingId, setDownloadingId] = useState<number | null>(null);
+  const [downloadingId, setDownloadingId] = useState<string | null>(null);
   const [detailItem, setDetailItem] = useState<CoachingReflection | null>(null);
   const [importOpen, setImportOpen] = useState(false);
 
   const [schoolId, setSchoolId] = useState(
-    user.role === 'kepala_sekolah' && user.school_id ? String(user.school_id) : ''
+    user.role === 'kepala_sekolah' && user.school_id ? user.school_id : ''
   );
   const [teacherId, setTeacherId] = useState('');
   const [monitoringId, setMonitoringId] = useState('');
@@ -105,30 +114,21 @@ export const CoachingReflectionsView: React.FC<CoachingReflectionsViewProps> = (
   const canCreateOrEdit = user.role === 'pengawas' || user.role === 'kepala_sekolah';
 
   useEffect(() => {
-    Promise.all([
-      apiRequest<{ schools: School[] }>('/schools'),
-      apiRequest<{ teachers: Teacher[] }>('/teachers'),
-      apiRequest<{ monitoring: MonitoringSummary[] }>('/monitoring'),
-    ])
+    Promise.all([listSchools(user), listTeachers(user), listMonitoring(user)])
       .then(([sRes, tRes, mRes]) => {
-        setSchools(sRes.schools);
-        setTeachers(tRes.teachers);
-        setMonitorings(mRes.monitoring);
+        setSchools(sRes);
+        setTeachers(tRes);
+        setMonitorings(mRes);
       })
       .catch(() => {});
-  }, []);
+  }, [user]);
 
   async function loadList(search = query, sch = schoolFilter) {
     setLoading(true);
     setError('');
     try {
-      const params = new URLSearchParams();
-      if (search) params.set('q', search);
-      if (sch) params.set('school_id', sch);
-      const res = await apiRequest<{ items: CoachingReflection[] }>(
-        `/coaching?${params.toString()}`
-      );
-      setItems(res.items);
+      const res = await listCoaching(user, search);
+      setItems(sch ? res.filter((item) => item.school_id === sch) : res);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Gagal memuat data pembinaan dan refleksi.');
     } finally {
@@ -139,10 +139,10 @@ export const CoachingReflectionsView: React.FC<CoachingReflectionsViewProps> = (
   useEffect(() => {
     if (mode.kind !== 'list') return;
     const timer = setTimeout(() => {
-      loadList(query, schoolFilter);
+      void loadList(query, schoolFilter);
     }, 180);
     return () => clearTimeout(timer);
-  }, [mode.kind, query, schoolFilter]);
+  }, [mode.kind, query, schoolFilter, user]);
 
   function resetForm() {
     setSchoolId(user.role === 'kepala_sekolah' && user.school_id ? String(user.school_id) : '');
@@ -195,22 +195,22 @@ export const CoachingReflectionsView: React.FC<CoachingReflectionsViewProps> = (
     setMode({ kind: 'create' });
   }
 
-  async function openEdit(id: number) {
+  async function openEdit(id: string) {
     setError('');
     try {
-      const res = await apiRequest<{ item: CoachingReflection }>(`/coaching/${id}`);
-      populateFormFromItem(res.item);
+      const item = await getCoaching(id);
+      populateFormFromItem(item);
       setMode({ kind: 'edit', id });
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Gagal membuka lembar pembinaan.');
     }
   }
 
-  async function openDetail(id: number) {
+  async function openDetail(id: string) {
     setError('');
     try {
-      const res = await apiRequest<{ item: CoachingReflection }>(`/coaching/${id}`);
-      setDetailItem(res.item);
+      const item = await getCoaching(id);
+      setDetailItem(item);
       setMode({ kind: 'detail', id });
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Gagal memuat detail pembinaan.');
@@ -220,18 +220,19 @@ export const CoachingReflectionsView: React.FC<CoachingReflectionsViewProps> = (
   async function handleDelete(item: CoachingReflection) {
     setError('');
     try {
-      await apiRequest(`/coaching/${item.id}`, { method: 'DELETE' });
+      await deleteCoaching(item.id);
       await loadList(query, schoolFilter);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Gagal menghapus lembar pembinaan.');
     }
   }
 
-  async function handleDownloadWord(id: number) {
+  async function handleDownloadWord(id: string) {
     setDownloadingId(id);
     setError('');
     try {
-      await downloadCoachingDocx(id);
+      const item = await getCoaching(id);
+      await downloadCoachingDocx(item);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Gagal mengunduh dokumen Word.');
     } finally {
@@ -296,10 +297,11 @@ export const CoachingReflectionsView: React.FC<CoachingReflectionsViewProps> = (
 
     setSaving(true);
     try {
-      const payload = {
-        school_id: Number(schoolId),
-        teacher_id: Number(teacherId),
-        monitoring_id: monitoringId ? Number(monitoringId) : null,
+      const saved = await saveCoaching(user, {
+        id: mode.kind === 'edit' ? mode.id : null,
+        school_id: schoolId,
+        teacher_id: teacherId,
+        monitoring_id: monitoringId || null,
         session_date: sessionDate,
         subject_name: subjectName.trim(),
         topic: topic.trim(),
@@ -316,25 +318,10 @@ export const CoachingReflectionsView: React.FC<CoachingReflectionsViewProps> = (
         plan_next_monitoring_date: planNextMonitoringDate.trim(),
         products,
         individual_reflection: individualReflection.trim(),
-      };
-
-      let saved: CoachingReflection;
-      if (mode.kind === 'edit') {
-        const res = await apiRequest<{ item: CoachingReflection }>(`/coaching/${mode.id}`, {
-          method: 'PUT',
-          body: JSON.stringify(payload),
-        });
-        saved = res.item;
-      } else {
-        const res = await apiRequest<{ item: CoachingReflection }>('/coaching', {
-          method: 'POST',
-          body: JSON.stringify(payload),
-        });
-        saved = res.item;
-      }
+      });
 
       if (afterSave === 'word') {
-        await downloadCoachingDocx(saved.id);
+        await downloadCoachingDocx(saved);
       }
 
       setDetailItem(saved);
@@ -453,7 +440,7 @@ export const CoachingReflectionsView: React.FC<CoachingReflectionsViewProps> = (
               </div>
             </div>
             <div className="text-right text-xs font-mono tabular-nums text-slate-600 shrink-0">
-              <div>ID #{String(detailItem.id).padStart(4, '0')}</div>
+              <div>ID {detailItem.id.slice(0, 8).toUpperCase()}</div>
               <div className="mt-0.5">{detailItem.session_date}</div>
             </div>
           </header>
@@ -831,7 +818,7 @@ export const CoachingReflectionsView: React.FC<CoachingReflectionsViewProps> = (
                 <option value="">Tanpa tautan khusus</option>
                 {filteredMonitorings.map((m) => (
                   <option key={m.id} value={m.id}>
-                    #{m.id} · {m.monitoring_date} · {m.teacher_name} ({m.subject_observed})
+                    {m.id.slice(0, 8).toUpperCase()} · {m.monitoring_date} · {m.teacher_name} ({m.subject_observed})
                   </option>
                 ))}
               </select>

@@ -1,12 +1,12 @@
 import React, { useEffect, useState } from 'react';
 import { Building2, ClipboardPlus, Pencil, Plus, Search, Trash2, Users, X } from 'lucide-react';
-import { apiRequest } from '../api';
+import { deleteSchool, listSchools, saveSchool } from '../services/firestoreService';
 import type { School, User } from '../types';
 
 interface SchoolsViewProps {
   user: User;
-  onSelectSchoolTeachers: (schoolId: number) => void;
-  onCreateMonitoringForSchool: (schoolId: number) => void;
+  onSelectSchoolTeachers: (schoolId: string) => void;
+  onCreateMonitoringForSchool: (schoolId: string) => void;
 }
 
 const LEVELS = ['SD', 'SMP', 'SMA', 'SMK', 'MI', 'MTs', 'MA'];
@@ -41,10 +41,8 @@ export const SchoolsView: React.FC<SchoolsViewProps> = ({
     setLoading(true);
     setError('');
     try {
-      const res = await apiRequest<{ schools: School[] }>(
-        `/schools?q=${encodeURIComponent(search)}`
-      );
-      setSchools(res.schools);
+      const res = await listSchools(user, { q: search, includeCounts: true });
+      setSchools(res);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Gagal memuat data sekolah.');
     } finally {
@@ -54,10 +52,10 @@ export const SchoolsView: React.FC<SchoolsViewProps> = ({
 
   useEffect(() => {
     const timer = setTimeout(() => {
-      loadSchools(query);
+      void loadSchools(query);
     }, 180);
     return () => clearTimeout(timer);
-  }, [query]);
+  }, [query, user]);
 
   function openCreateModal() {
     setEditing(null);
@@ -95,7 +93,8 @@ export const SchoolsView: React.FC<SchoolsViewProps> = ({
 
     setSaving(true);
     try {
-      const payload = {
+      await saveSchool(user, {
+        id: editing?.id || null,
         npsn: npsn.trim(),
         name: name.trim(),
         level,
@@ -103,18 +102,7 @@ export const SchoolsView: React.FC<SchoolsViewProps> = ({
         district: district.trim(),
         principal_name: principalName.trim(),
         phone: phone.trim(),
-      };
-      if (editing) {
-        await apiRequest(`/schools/${editing.id}`, {
-          method: 'PUT',
-          body: JSON.stringify(payload),
-        });
-      } else {
-        await apiRequest('/schools', {
-          method: 'POST',
-          body: JSON.stringify(payload),
-        });
-      }
+      });
       setModalOpen(false);
       await loadSchools(query);
     } catch (err) {
@@ -126,7 +114,7 @@ export const SchoolsView: React.FC<SchoolsViewProps> = ({
 
   async function handleDelete(school: School) {
     try {
-      await apiRequest(`/schools/${school.id}`, { method: 'DELETE' });
+      await deleteSchool(school.id);
       await loadSchools(query);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Gagal menghapus data sekolah.');
@@ -218,9 +206,7 @@ export const SchoolsView: React.FC<SchoolsViewProps> = ({
                       {s.npsn}
                     </td>
                     <td className="py-3.5 px-4">
-                      <div className="font-semibold text-slate-900">
-                        {s.name}
-                      </div>
+                      <div className="font-semibold text-slate-900">{s.name}</div>
                       <div className="text-xs text-slate-500 mt-0.5">
                         {s.level}
                         {s.district ? ` · Kec. ${s.district}` : ''} · {s.address}
@@ -323,10 +309,11 @@ export const SchoolsView: React.FC<SchoolsViewProps> = ({
                   <input
                     type="text"
                     required
+                    disabled={Boolean(editing) && user.role !== 'pengawas'}
                     value={npsn}
                     onChange={(e) => setNpsn(e.target.value)}
                     placeholder="20219876"
-                    className="w-full px-3 py-2 text-sm font-mono tabular-nums border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#0F2942]/20 focus:border-[#0F2942]"
+                    className="w-full px-3 py-2 text-sm font-mono tabular-nums border border-slate-300 rounded-lg disabled:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-[#0F2942]/20 focus:border-[#0F2942]"
                   />
                 </div>
                 <div>

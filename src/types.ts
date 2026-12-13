@@ -4,18 +4,32 @@ export type FollowUpStatus = 'Belum Dilaksanakan' | 'Proses' | 'Selesai';
 export type EvidenceStatus = 'Ada' | 'Belum Ada';
 
 export interface User {
-  id: number;
+  id: string;
   name: string;
   email: string;
   role: UserRole;
-  school_id: number | null;
+  school_id: string | null;
   school_name?: string | null;
+  teacher_id?: string | null;
   nip: string;
+  inviteId?: string;
+  created_at?: string;
+}
+
+export interface UserInvite {
+  id: string;
+  email: string;
+  name: string;
+  nip: string;
+  role: UserRole;
+  school_id: string;
+  school_name: string;
+  teacher_id: string;
   created_at?: string;
 }
 
 export interface School {
-  id: number;
+  id: string;
   npsn: string;
   name: string;
   level: string;
@@ -29,8 +43,8 @@ export interface School {
 }
 
 export interface Teacher {
-  id: number;
-  school_id: number;
+  id: string;
+  school_id: string;
   school_name: string;
   nip: string;
   name: string;
@@ -38,7 +52,7 @@ export interface Teacher {
   grade_level: string;
   email: string;
   phone: string;
-  user_id: number | null;
+  user_id: string | null;
   monitoring_count: number;
   created_at: string;
 }
@@ -52,20 +66,22 @@ export interface InstrumentAspect {
 }
 
 export interface EvidenceItem {
-  id: number;
-  monitoring_detail_id: number;
+  id: string;
+  monitoring_detail_id: string;
+  aspect_number: number;
   file_name: string;
   original_name: string;
   file_type: 'image' | 'pdf' | 'doc';
   mime_type: string;
   file_size: number;
+  data_url?: string;
   caption: string;
   uploaded_by_name: string;
   created_at: string;
 }
 
 export interface FollowUpInfo {
-  id: number | null;
+  id: string | null;
   status: FollowUpStatus;
   follow_up_date: string;
   action_notes: string;
@@ -73,8 +89,8 @@ export interface FollowUpInfo {
 }
 
 export interface MonitoringDetail {
-  id: number;
-  monitoring_id: number;
+  id: string;
+  monitoring_id: string;
   aspect_number: number;
   aspect_name: string;
   short_title: string;
@@ -91,10 +107,10 @@ export interface MonitoringDetail {
 }
 
 export interface MonitoringSummary {
-  id: number;
-  school_id: number;
-  teacher_id: number;
-  supervisor_id: number;
+  id: string;
+  school_id: string;
+  teacher_id: string;
+  supervisor_id: string;
   monitoring_date: string;
   academic_year: string;
   semester: string;
@@ -104,12 +120,13 @@ export interface MonitoringSummary {
   general_notes: string;
   conclusion?: string;
   priority_issues?: string;
-  status: 'draft' | 'completed';
+  status: 'draft' | 'active' | 'archived';
   school_name: string;
   school_npsn?: string;
   teacher_name: string;
   teacher_nip?: string;
   teacher_subject?: string;
+  teacher_email?: string;
   supervisor_name: string;
   follow_up_done_count: number;
   evidence_count: number;
@@ -127,8 +144,8 @@ export interface MonitoringFull extends MonitoringSummary {
 }
 
 export interface FollowUpRow {
-  id: number;
-  monitoring_detail_id: number;
+  id: string;
+  monitoring_detail_id: string;
   status: FollowUpStatus;
   follow_up_date: string;
   action_notes: string;
@@ -138,12 +155,12 @@ export interface FollowUpRow {
   critical_notes: string;
   improvement_plan: string;
   has_evidence: EvidenceStatus;
-  monitoring_id: number;
+  monitoring_id: string;
   monitoring_date: string;
   subject_observed: string;
-  school_id: number;
+  school_id: string;
   school_name: string;
-  teacher_id: number;
+  teacher_id: string;
   teacher_name: string;
   evidence_count: number;
 }
@@ -192,11 +209,11 @@ export interface CoachingProductItem {
 }
 
 export interface CoachingReflection {
-  id: number;
-  school_id: number;
-  teacher_id: number;
-  supervisor_id: number;
-  monitoring_id: number | null;
+  id: string;
+  school_id: string;
+  teacher_id: string;
+  supervisor_id: string;
+  monitoring_id: string | null;
   session_date: string;
   subject_name: string;
   topic: string;
@@ -220,6 +237,7 @@ export interface CoachingReflection {
   principal_name?: string;
   teacher_name: string;
   teacher_nip?: string;
+  teacher_email?: string;
   supervisor_name: string;
   supervisor_nip?: string;
   supervisor_role?: UserRole;
@@ -248,11 +266,11 @@ export const COACHING_PRODUCTS_LIST: Array<{ key: string; label: string }> = [
 ];
 
 export interface ComputationalAnalysis {
-  id: number;
-  school_id: number;
-  teacher_id: number;
-  supervisor_id: number;
-  monitoring_id: number | null;
+  id: string;
+  school_id: string;
+  teacher_id: string;
+  supervisor_id: string;
+  monitoring_id: string | null;
   session_date: string;
   subject_name: string;
   class_name: string;
@@ -269,6 +287,7 @@ export interface ComputationalAnalysis {
   principal_name?: string;
   teacher_name: string;
   teacher_nip?: string;
+  teacher_email?: string;
   supervisor_name: string;
   supervisor_nip?: string;
   supervisor_role?: UserRole;
@@ -313,5 +332,3 @@ export const CT_STAGES_LIST: Array<{
 
 export const CT_REFLECTION_PROMPT =
   'Bagaimana penerapan tahapan Computational Thinking ini membantu Bapak/Ibu melihat pola masalah kepengawasan secara lebih terstruktur dibandingkan dengan pendekatan yang biasa Anda gunakan selama ini?';
-
-

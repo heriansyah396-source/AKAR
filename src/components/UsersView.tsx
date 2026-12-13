@@ -1,7 +1,21 @@
 import React, { useEffect, useState } from 'react';
-import { Plus, Trash2, UserCog, X } from 'lucide-react';
-import { apiRequest } from '../api';
-import { ROLE_LABELS, type School, type Teacher, type User, type UserRole } from '../types';
+import { Clock, Plus, Trash2, UserCheck, UserCog, X } from 'lucide-react';
+import {
+  createUserInvite,
+  deleteUserInvite,
+  deleteUserProfile,
+  listSchools,
+  listTeachers,
+  listUsersAndInvites,
+} from '../services/firestoreService';
+import {
+  ROLE_LABELS,
+  type School,
+  type Teacher,
+  type User,
+  type UserInvite,
+  type UserRole,
+} from '../types';
 
 interface UsersViewProps {
   currentUser: User;
@@ -9,6 +23,7 @@ interface UsersViewProps {
 
 export const UsersView: React.FC<UsersViewProps> = ({ currentUser }) => {
   const [users, setUsers] = useState<User[]>([]);
+  const [invites, setInvites] = useState<UserInvite[]>([]);
   const [schools, setSchools] = useState<School[]>([]);
   const [teachers, setTeachers] = useState<Teacher[]>([]);
   const [loading, setLoading] = useState(true);
@@ -24,20 +39,20 @@ export const UsersView: React.FC<UsersViewProps> = ({ currentUser }) => {
   const [role, setRole] = useState<UserRole>('kepala_sekolah');
   const [schoolId, setSchoolId] = useState('');
   const [teacherId, setTeacherId] = useState('');
-  const [password, setPassword] = useState('');
 
   async function loadAll() {
     setLoading(true);
     setError('');
     try {
-      const [uRes, sRes, tRes] = await Promise.all([
-        apiRequest<{ users: User[] }>('/users'),
-        apiRequest<{ schools: School[] }>('/schools'),
-        apiRequest<{ teachers: Teacher[] }>('/teachers'),
+      const [uiRes, sRes, tRes] = await Promise.all([
+        listUsersAndInvites(),
+        listSchools(currentUser),
+        listTeachers(currentUser),
       ]);
-      setUsers(uRes.users);
-      setSchools(sRes.schools);
-      setTeachers(tRes.teachers);
+      setUsers(uiRes.users);
+      setInvites(uiRes.invites);
+      setSchools(sRes);
+      setTeachers(tRes);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Gagal memuat data pengguna.');
     } finally {
@@ -46,28 +61,25 @@ export const UsersView: React.FC<UsersViewProps> = ({ currentUser }) => {
   }
 
   useEffect(() => {
-    loadAll();
-  }, []);
+    void loadAll();
+  }, [currentUser]);
 
   function openModal() {
     setName('');
     setEmail('');
     setNip('');
     setRole('kepala_sekolah');
-    setSchoolId(schools[0] ? String(schools[0].id) : '');
+    setSchoolId(schools[0] ? schools[0].id : '');
     setTeacherId('');
-    setPassword('');
     setFormError('');
     setModalOpen(true);
   }
 
-  const teachersInSelectedSchool = teachers.filter(
-    (t) => String(t.school_id) === schoolId
-  );
+  const teachersInSelectedSchool = teachers.filter((t) => t.school_id === schoolId);
 
   function handleSelectTeacherLink(tId: string) {
     setTeacherId(tId);
-    const found = teachers.find((t) => String(t.id) === tId);
+    const found = teachers.find((t) => t.id === tId);
     if (found) {
       if (!name) setName(found.name);
       if (!email && found.email) setEmail(found.email);
@@ -78,8 +90,8 @@ export const UsersView: React.FC<UsersViewProps> = ({ currentUser }) => {
   async function handleSave(e: React.FormEvent) {
     e.preventDefault();
     setFormError('');
-    if (!name.trim() || !email.trim() || password.length < 8) {
-      setFormError('Nama, email valid, dan kata sandi minimal 8 karakter wajib diisi.');
+    if (!name.trim() || !email.trim() || !email.includes('@')) {
+      setFormError('Nama lengkap dan alamat email Google yang valid wajib diisi.');
       return;
     }
     if ((role === 'kepala_sekolah' || role === 'guru') && !schoolId) {
@@ -89,35 +101,45 @@ export const UsersView: React.FC<UsersViewProps> = ({ currentUser }) => {
 
     setSaving(true);
     try {
-      await apiRequest('/users', {
-        method: 'POST',
-        body: JSON.stringify({
-          name: name.trim(),
-          email: email.trim(),
-          nip: nip.trim(),
-          role,
-          school_id: role === 'pengawas' ? null : Number(schoolId),
-          teacher_id: role === 'guru' && teacherId ? Number(teacherId) : null,
-          password,
-        }),
+      const selectedSchool = schools.find((s) => s.id === schoolId);
+      await createUserInvite(currentUser, {
+        name: name.trim(),
+        email: email.trim().toLowerCase(),
+        nip: nip.trim(),
+        role,
+        school_id: role === 'pengawas' ? '' : schoolId,
+        school_name: role === 'pengawas' ? '' : selectedSchool?.name || '',
+        teacher_id: role === 'guru' ? teacherId : '',
       });
       setModalOpen(false);
       await loadAll();
     } catch (err) {
-      setFormError(err instanceof Error ? err.message : 'Gagal membuat akun pengguna.');
+      setFormError(err instanceof Error ? err.message : 'Gagal menambahkan undangan akun.');
     } finally {
       setSaving(false);
     }
   }
 
-  async function handleDelete(u: User) {
+  async function handleDeleteUser(u: User) {
     try {
-      await apiRequest(`/users/${u.id}`, { method: 'DELETE' });
+      await deleteUserProfile(u.id);
       await loadAll();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Gagal menghapus pengguna.');
     }
   }
+
+  async function handleDeleteInvite(inv: UserInvite) {
+    try {
+      await deleteUserInvite(inv.id);
+      await loadAll();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Gagal menghapus undangan akses.');
+    }
+  }
+
+  const activeEmailSet = new Set(users.map((u) => u.email.toLowerCase()));
+  const pendingInvites = invites.filter((inv) => !activeEmailSet.has(inv.email.toLowerCase()));
 
   return (
     <div className="space-y-6">
@@ -125,7 +147,8 @@ export const UsersView: React.FC<UsersViewProps> = ({ currentUser }) => {
         <div>
           <h2 className="text-xl font-bold text-slate-900">Pengguna & Hak Akses</h2>
           <p className="text-sm text-slate-600 mt-1">
-            Kelola akun Pengawas Sekolah, Kepala Sekolah, dan Guru sesuai kewenangan akses data.
+            Daftarkan alamat email Pengawas, Kepala Sekolah, dan Guru agar dapat masuk melalui Akun
+            Google maupun Email &amp; Kata Sandi ke database cloud AKAR.
           </p>
         </div>
         <button
@@ -134,7 +157,7 @@ export const UsersView: React.FC<UsersViewProps> = ({ currentUser }) => {
           className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-[#0F2942] hover:bg-[#163859] text-white text-sm font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer"
         >
           <Plus className="w-4 h-4" />
-          <span>Tambah Akun</span>
+          <span>Daftarkan Email Google</span>
         </button>
       </div>
 
@@ -144,20 +167,28 @@ export const UsersView: React.FC<UsersViewProps> = ({ currentUser }) => {
         </div>
       )}
 
+      {/* Active Google Users */}
       <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+        <div className="px-5 py-3.5 border-b border-slate-200 flex items-center gap-2 bg-slate-50/70">
+          <UserCheck className="w-4 h-4 text-[#15803D]" />
+          <h3 className="text-sm font-bold text-slate-900">
+            Akun Pengguna Aktif ({users.length})
+          </h3>
+        </div>
+
         {loading ? (
           <div className="p-8 text-center text-sm text-slate-500">Memuat daftar pengguna...</div>
         ) : users.length === 0 ? (
           <div className="p-10 text-center text-sm text-slate-500">
             <UserCog className="w-8 h-8 text-slate-300 mx-auto mb-3" />
-            Belum ada akun terdaftar.
+            Belum ada akun aktif.
           </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="border-b border-slate-200 bg-slate-50/70 text-xs font-semibold text-slate-600">
-                  <th className="py-3 px-4">Nama & Email</th>
+                <tr className="border-b border-slate-200 bg-slate-50/40 text-xs font-semibold text-slate-600">
+                  <th className="py-3 px-4">Nama & Email Google</th>
                   <th className="py-3 px-4">Peran</th>
                   <th className="py-3 px-4">Sekolah Terkait</th>
                   <th className="py-3 px-4">NIP</th>
@@ -182,8 +213,8 @@ export const UsersView: React.FC<UsersViewProps> = ({ currentUser }) => {
                       {u.id !== currentUser.id ? (
                         <button
                           type="button"
-                          onClick={() => handleDelete(u)}
-                          title="Hapus Akun"
+                          onClick={() => handleDeleteUser(u)}
+                          title="Cabut Akses Akun"
                           className="p-1.5 rounded-md border border-slate-200 text-red-600 hover:bg-red-50 cursor-pointer"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
@@ -200,11 +231,68 @@ export const UsersView: React.FC<UsersViewProps> = ({ currentUser }) => {
         )}
       </div>
 
+      {/* Pending Invites */}
+      <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+        <div className="px-5 py-3.5 border-b border-slate-200 flex items-center gap-2 bg-slate-50/70">
+          <Clock className="w-4 h-4 text-amber-700" />
+          <h3 className="text-sm font-bold text-slate-900">
+            Menunggu Login Google Pertama ({pendingInvites.length})
+          </h3>
+        </div>
+
+        {pendingInvites.length === 0 ? (
+          <div className="p-6 text-center text-xs text-slate-500">
+            Semua email yang didaftarkan sudah aktif atau belum ada undangan baru.
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse">
+              <thead>
+                <tr className="border-b border-slate-200 bg-slate-50/40 text-xs font-semibold text-slate-600">
+                  <th className="py-3 px-4">Nama & Email Google</th>
+                  <th className="py-3 px-4">Peran</th>
+                  <th className="py-3 px-4">Sekolah Terkait</th>
+                  <th className="py-3 px-4">NIP</th>
+                  <th className="py-3 px-4 text-right">Aksi</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-200 text-sm">
+                {pendingInvites.map((inv) => (
+                  <tr key={inv.id} className="hover:bg-slate-50/80 transition-colors">
+                    <td className="py-3.5 px-4">
+                      <div className="font-semibold text-slate-900">{inv.name}</div>
+                      <div className="text-xs text-slate-500 mt-0.5">{inv.email}</div>
+                    </td>
+                    <td className="py-3.5 px-4 text-slate-700">{ROLE_LABELS[inv.role]}</td>
+                    <td className="py-3.5 px-4 text-slate-700">
+                      {inv.school_name || (inv.role === 'pengawas' ? 'Semua Sekolah Binaan' : '—')}
+                    </td>
+                    <td className="py-3.5 px-4 font-mono text-xs tabular-nums text-slate-600">
+                      {inv.nip || '—'}
+                    </td>
+                    <td className="py-3.5 px-4 text-right">
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteInvite(inv)}
+                        title="Hapus Undangan"
+                        className="p-1.5 rounded-md border border-slate-200 text-red-600 hover:bg-red-50 cursor-pointer"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+
       {modalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50">
           <div className="bg-white border border-slate-200 rounded-xl w-full max-w-lg overflow-hidden">
             <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
-              <h3 className="text-base font-bold text-slate-900">Tambah Akun Pengguna</h3>
+              <h3 className="text-base font-bold text-slate-900">Daftarkan Akses Email Google</h3>
               <button
                 type="button"
                 onClick={() => setModalOpen(false)}
@@ -308,30 +396,20 @@ export const UsersView: React.FC<UsersViewProps> = ({ currentUser }) => {
 
               <div>
                 <label className="block text-xs font-medium text-slate-700 mb-1">
-                  Email <span className="text-red-600">*</span>
+                  Alamat Email Google <span className="text-red-600">*</span>
                 </label>
                 <input
                   type="email"
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
+                  placeholder="nama@gmail.com"
                   className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#0F2942]/20 focus:border-[#0F2942]"
                 />
-              </div>
-
-              <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">
-                  Kata Sandi <span className="text-red-600">*</span>
-                </label>
-                <input
-                  type="password"
-                  required
-                  minLength={8}
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="Minimal 8 karakter"
-                  className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#0F2942]/20 focus:border-[#0F2942]"
-                />
+                <p className="text-[11px] text-slate-500 mt-1">
+                  Pengguna dapat langsung masuk memakai &ldquo;Masuk dengan Akun Google&rdquo; atau
+                  Email &amp; Kata Sandi yang telah dibuatkan untuk email ini.
+                </p>
               </div>
 
               <div className="pt-2 flex items-center justify-end gap-3">
@@ -347,7 +425,7 @@ export const UsersView: React.FC<UsersViewProps> = ({ currentUser }) => {
                   disabled={saving}
                   className="px-4 py-2 rounded-lg bg-[#0F2942] hover:bg-[#163859] disabled:opacity-60 text-white text-sm font-medium cursor-pointer"
                 >
-                  {saving ? 'Menyimpan...' : 'Buat Akun'}
+                  {saving ? 'Menyimpan...' : 'Daftarkan Akses'}
                 </button>
               </div>
             </form>

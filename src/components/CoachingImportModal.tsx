@@ -1,18 +1,26 @@
 import React, { useState } from 'react';
 import { CheckCircle2, Download, FileText, Upload, X } from 'lucide-react';
 import {
-  downloadCoachingTemplate,
-  importCoachingDocx,
-  type CoachingImportSummary,
-} from '../api';
-import type { User } from '../types';
+  getCoaching,
+  importCoachingFromDocx,
+  listSchools,
+  listTeachers,
+} from '../services/firestoreService';
+import { downloadCoachingDocx } from '../utils/wordDocx';
+import { COACHING_PRODUCTS_LIST, COACHING_TASK1_ASPECTS, type User } from '../types';
+
+interface CoachingImportSummary {
+  id: string;
+  createdCount: number;
+  updatedCount: number;
+}
 
 interface CoachingImportModalProps {
   open: boolean;
   user: User;
-  coachingId?: number | null;
+  coachingId?: string | null;
   onClose: () => void;
-  onImported: (importedId: number) => void;
+  onImported: (importedId: string) => void;
 }
 
 export const CoachingImportModal: React.FC<CoachingImportModalProps> = ({
@@ -34,7 +42,59 @@ export const CoachingImportModal: React.FC<CoachingImportModalProps> = ({
     setError('');
     setDownloading(true);
     try {
-      await downloadCoachingTemplate(coachingId);
+      if (coachingId) {
+        const item = await getCoaching(coachingId);
+        await downloadCoachingDocx(item, true);
+      } else {
+        const [schools, teachers] = await Promise.all([listSchools(user), listTeachers(user)]);
+        const firstSchool =
+          user.role === 'kepala_sekolah' && user.school_id
+            ? schools.find((s) => s.id === user.school_id) || schools[0]
+            : schools[0];
+        const firstTeacher = firstSchool
+          ? teachers.find((t) => t.school_id === firstSchool.id) || teachers[0]
+          : teachers[0];
+
+        await downloadCoachingDocx(
+          {
+            schoolDisplay: firstSchool
+              ? `${firstSchool.name}${firstSchool.npsn ? ` (${firstSchool.npsn})` : ''}`
+              : 'Nama Sekolah (NPSN)',
+            teacherDisplay: firstTeacher
+              ? `${firstTeacher.name}${firstTeacher.nip ? ` (${firstTeacher.nip})` : ''}`
+              : 'Nama Guru (NIP)',
+            sessionDate: new Date().toISOString().slice(0, 10),
+            subjectName: firstTeacher?.subject || '',
+            topic: '',
+            supervisorName: user.name,
+            task1Rows: COACHING_TASK1_ASPECTS.map((a) => ({
+              aspect_key: a.key,
+              aspect_label: a.label,
+              found_condition: '',
+              expected_condition: '',
+              gap: '',
+            })),
+            coachingOpening: '',
+            coachingEvidenceProbe: '',
+            coachingGapProbe: '',
+            coachingAlternatives: '',
+            planPriority: '',
+            planAgreedSteps: '',
+            planSupportNeeded: '',
+            planSuccessIndicators: '',
+            planEvidenceToCollect: '',
+            planNextMonitoringDate: '',
+            products: COACHING_PRODUCTS_LIST.map((p) => ({
+              key: p.key,
+              label: p.label,
+              completed: false,
+              notes: '',
+            })),
+            individualReflection: '',
+          },
+          true
+        );
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Gagal mengunduh format Word (.docx).');
     } finally {
@@ -53,7 +113,7 @@ export const CoachingImportModal: React.FC<CoachingImportModalProps> = ({
     setSummary(null);
     setImporting(true);
     try {
-      const res = await importCoachingDocx(selectedFile);
+      const res = await importCoachingFromDocx(user, selectedFile);
       setSummary(res);
       setSelectedFile(null);
       onImported(res.id);
@@ -76,7 +136,7 @@ export const CoachingImportModal: React.FC<CoachingImportModalProps> = ({
               </h3>
               <p className="text-xs text-slate-500 truncate">
                 {coachingId
-                  ? `Khusus Lembar Pembinaan ID #${String(coachingId).padStart(4, '0')}`
+                  ? `Khusus Lembar Pembinaan ID ${coachingId.slice(0, 8).toUpperCase()}`
                   : 'Format Tugas 1, Tugas 2, Tugas 3, Produk & Refleksi Individu'}
               </p>
             </div>
@@ -110,7 +170,7 @@ export const CoachingImportModal: React.FC<CoachingImportModalProps> = ({
               <p>
                 {summary.createdCount > 0
                   ? 'Lembar pembinaan & refleksi baru berhasil dibuat dari dokumen Word.'
-                  : `Lembar pembinaan ID #${String(summary.id).padStart(4, '0')} berhasil diperbarui.`}
+                  : `Lembar pembinaan ID ${summary.id.slice(0, 8).toUpperCase()} berhasil diperbarui.`}
               </p>
             </div>
           )}
