@@ -1,0 +1,249 @@
+export type UserRole = 'pengawas' | 'kepala_sekolah' | 'guru';
+
+export type FollowUpStatus = 'Belum Dilaksanakan' | 'Proses' | 'Selesai';
+export type EvidenceStatus = 'Ada' | 'Belum Ada';
+
+export interface User {
+  id: number;
+  name: string;
+  email: string;
+  role: UserRole;
+  school_id: number | null;
+  school_name?: string | null;
+  nip: string;
+  created_at?: string;
+}
+
+export interface School {
+  id: number;
+  npsn: string;
+  name: string;
+  level: string;
+  address: string;
+  district: string;
+  principal_name: string;
+  phone: string;
+  teacher_count: number;
+  monitoring_count: number;
+  created_at: string;
+}
+
+export interface Teacher {
+  id: number;
+  school_id: number;
+  school_name: string;
+  nip: string;
+  name: string;
+  subject: string;
+  grade_level: string;
+  email: string;
+  phone: string;
+  user_id: number | null;
+  monitoring_count: number;
+  created_at: string;
+}
+
+export interface InstrumentAspect {
+  aspectNumber: number;
+  aspectName: string;
+  shortTitle: string;
+  focusArea: string;
+  guidingQuestions: string[];
+}
+
+export interface EvidenceItem {
+  id: number;
+  monitoring_detail_id: number;
+  file_name: string;
+  original_name: string;
+  file_type: 'image' | 'pdf' | 'doc';
+  mime_type: string;
+  file_size: number;
+  caption: string;
+  uploaded_by_name: string;
+  created_at: string;
+}
+
+export interface FollowUpInfo {
+  id: number | null;
+  status: FollowUpStatus;
+  follow_up_date: string;
+  action_notes: string;
+  updated_at: string;
+}
+
+export interface MonitoringDetail {
+  id: number;
+  monitoring_id: number;
+  aspect_number: number;
+  aspect_name: string;
+  short_title: string;
+  focus_area: string;
+  guiding_questions: string[];
+  guiding_questions_checked: number[];
+  critical_notes: string;
+  improvement_plan: string;
+  has_evidence: EvidenceStatus;
+  evidence_notes?: string;
+  updated_at: string;
+  evidence: EvidenceItem[];
+  follow_up: FollowUpInfo;
+}
+
+export interface MonitoringSummary {
+  id: number;
+  school_id: number;
+  teacher_id: number;
+  supervisor_id: number;
+  monitoring_date: string;
+  academic_year: string;
+  semester: string;
+  subject_observed: string;
+  topic: string;
+  class_name: string;
+  general_notes: string;
+  conclusion?: string;
+  priority_issues?: string;
+  status: 'draft' | 'completed';
+  school_name: string;
+  school_npsn?: string;
+  teacher_name: string;
+  teacher_nip?: string;
+  teacher_subject?: string;
+  supervisor_name: string;
+  follow_up_done_count: number;
+  evidence_count: number;
+}
+
+export interface MonitoringFull extends MonitoringSummary {
+  school_level: string;
+  school_address: string;
+  school_district: string;
+  principal_name: string;
+  teacher_grade_level: string;
+  supervisor_nip: string;
+  supervisor_role: UserRole;
+  details: MonitoringDetail[];
+}
+
+export interface FollowUpRow {
+  id: number;
+  monitoring_detail_id: number;
+  status: FollowUpStatus;
+  follow_up_date: string;
+  action_notes: string;
+  updated_at: string;
+  aspect_number: number;
+  aspect_name: string;
+  critical_notes: string;
+  improvement_plan: string;
+  has_evidence: EvidenceStatus;
+  monitoring_id: number;
+  monitoring_date: string;
+  subject_observed: string;
+  school_id: number;
+  school_name: string;
+  teacher_id: number;
+  teacher_name: string;
+  evidence_count: number;
+}
+
+export interface DashboardData {
+  stats: {
+    totalSchools: number;
+    totalTeachers: number;
+    totalMonitoring: number;
+    followUpCompleted: number;
+    followUpPending: number;
+  };
+  aspectSummary: Array<{
+    aspectNumber: number;
+    aspectName: string;
+    shortTitle: string;
+    totalObservations: number;
+    withNotes: number;
+    withEvidence: number;
+    followUpDone: number;
+    followUpProcess: number;
+    followUpPending: number;
+  }>;
+  recentMonitoring: MonitoringSummary[];
+}
+
+export const ROLE_LABELS: Record<UserRole, string> = {
+  pengawas: 'Pengawas Sekolah',
+  kepala_sekolah: 'Kepala Sekolah',
+  guru: 'Guru',
+};
+
+export interface CoachingTask1Row {
+  aspect_key: string;
+  aspect_label: string;
+  found_condition: string;
+  expected_condition: string;
+  gap: string;
+}
+
+export interface CoachingProductItem {
+  key: string;
+  label: string;
+  completed: boolean;
+  notes: string;
+}
+
+export interface CoachingReflection {
+  id: number;
+  school_id: number;
+  teacher_id: number;
+  supervisor_id: number;
+  monitoring_id: number | null;
+  session_date: string;
+  subject_name: string;
+  topic: string;
+  task1_rows: CoachingTask1Row[];
+  coaching_opening: string;
+  coaching_evidence_probe: string;
+  coaching_gap_probe: string;
+  coaching_alternatives: string;
+  plan_priority: string;
+  plan_agreed_steps: string;
+  plan_support_needed: string;
+  plan_success_indicators: string;
+  plan_evidence_to_collect: string;
+  plan_next_monitoring_date: string;
+  products: CoachingProductItem[];
+  individual_reflection: string;
+  school_name: string;
+  school_npsn?: string;
+  school_level?: string;
+  school_address?: string;
+  principal_name?: string;
+  teacher_name: string;
+  teacher_nip?: string;
+  supervisor_name: string;
+  supervisor_nip?: string;
+  supervisor_role?: UserRole;
+  created_at: string;
+  updated_at: string;
+}
+
+export const COACHING_TASK1_ASPECTS: Array<{ key: string; label: string }> = [
+  { key: 'tujuan_pembelajaran', label: 'Tujuan pembelajaran' },
+  { key: 'pengalaman_belajar', label: 'Pengalaman belajar murid' },
+  {
+    key: 'prinsip_bbm',
+    label: 'Prinsip berkesadaran, bermakna, dan menggembirakan',
+  },
+  { key: 'pengalaman_memahami', label: 'Pengalaman memahami' },
+  { key: 'pengalaman_mengaplikasi', label: 'Pengalaman mengaplikasi' },
+  { key: 'pengalaman_merefleksi', label: 'Pengalaman merefleksi' },
+  { key: 'asesmen_pembelajaran', label: 'Asesmen pembelajaran' },
+];
+
+export const COACHING_PRODUCTS_LIST: Array<{ key: string; label: string }> = [
+  { key: 'analisis_bukti', label: 'Analisis bukti pembelajaran.' },
+  { key: 'identifikasi_kesenjangan', label: 'Identifikasi kekuatan dan kesenjangan.' },
+  { key: 'rekomendasi_pembinaan', label: 'Rekomendasi pembinaan reflektif.' },
+  { key: 'rencana_tindak_lanjut', label: 'Rencana tindak lanjut yang terukur.' },
+];
+

@@ -1,0 +1,6 @@
+{
+  "name": "AKAR — Supervisi Akademik PM & KKA",
+  "description": "Aplikasi supervisi akademik Aktif, Kontekstual, Aplikatif, dan Reflektif untuk pemantauan Pembelajaran Mendalam (PM) dan Koding dan Kecerdasan Artifisial (KKA).",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
