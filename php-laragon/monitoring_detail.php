@@ -49,7 +49,10 @@ render_header('Laporan Pemantauan', 'monitoring', $user);
 
 <div class="d-flex justify-content-between align-items-center mb-3 no-print">
   <a href="monitoring_list.php" class="btn btn-outline-secondary btn-sm">&larr; Kembali</a>
-  <button onclick="window.print()" class="btn btn-akar-navy btn-sm">Cetak / Simpan PDF</button>
+  <div class="d-flex flex-wrap gap-2">
+    <a href="import_results.php?download=1&amp;monitoring_id=<?= (int)$m['id'] ?>" class="btn btn-outline-success btn-sm">Unduh Word (.docx)</a>
+    <button onclick="window.print()" class="btn btn-akar-navy btn-sm">Cetak / Simpan PDF</button>
+  </div>
 </div>
 
 <div class="card border p-4">
@@ -102,6 +105,13 @@ render_header('Laporan Pemantauan', 'monitoring', $user);
       <?php endif; ?>
     </div>
   <?php endforeach; ?>
+  <div class="pt-3 mt-2 border-top text-center text-muted" style="font-size: 0.75rem;">
+    Instrumen AKAR (Aktif, Kontekstual, Aplikatif, dan Reflektif) · Dikembangkan oleh Heriansyah, S.Si., S.Pd., M.Pd.
+  </div>
 </div>
+
+<?php if (isset($_GET['autoprint'])): ?>
+<script>window.addEventListener('load', function () { window.print(); });</script>
+<?php endif; ?>
 
 <?php render_footer(); ?>

@@ -61,7 +61,10 @@ render_header('Pemantauan Akademik', 'monitoring', $user);
             <td><?= e($m['school_name']) ?></td>
             <td><?= e($m['subject_observed']) ?> <?= $m['topic'] ? '· ' . e($m['topic']) : '' ?></td>
             <td class="text-end">
-              <a href="monitoring_detail.php?id=<?= (int)$m['id'] ?>" class="btn btn-sm btn-outline-primary">Detail / PDF</a>
+              <div class="d-inline-flex gap-2">
+                <a href="monitoring_detail.php?id=<?= (int)$m['id'] ?>" class="btn btn-sm btn-outline-primary">Detail / PDF</a>
+                <a href="import_results.php?download=1&amp;monitoring_id=<?= (int)$m['id'] ?>" class="btn btn-sm btn-outline-success">Word</a>
+              </div>
             </td>
           </tr>
         <?php endforeach; endif; ?>

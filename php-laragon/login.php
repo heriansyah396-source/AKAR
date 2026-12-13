@@ -11,7 +11,17 @@ if (current_user()) {
 
 $pdo = get_pdo();
 $userCount = (int)$pdo->query('SELECT COUNT(*) FROM users')->fetchColumn();
-$needsSetup = $userCount === 0;
+if ($userCount === 0) {
+    $hash = password_hash('190883', PASSWORD_DEFAULT);
+    $pdo->prepare(
+        'INSERT INTO users (name, email, password_hash, role, school_id, nip) VALUES (?, ?, ?, "pengawas", NULL, "")'
+    )->execute(['Heriansyah, S.Si., S.Pd., M.Pd.', 'heriansyah396@gmail.com', $hash]);
+} else {
+    $pdo->prepare(
+        'UPDATE users SET name = ? WHERE LOWER(email) = "heriansyah396@gmail.com" AND name = "Pengawas Utama"'
+    )->execute(['Heriansyah, S.Si., S.Pd., M.Pd.']);
+}
+
 $error = '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -19,43 +29,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $email = strtolower(trim((string)($_POST['email'] ?? '')));
     $password = (string)($_POST['password'] ?? '');
 
-    if ($needsSetup) {
-        $name = trim((string)($_POST['name'] ?? ''));
-        $nip = trim((string)($_POST['nip'] ?? ''));
-        if ($name === '' || !filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($password) < 8) {
-            $error = 'Nama lengkap, email valid, dan kata sandi minimal 8 karakter wajib diisi.';
-        } else {
-            $hash = password_hash($password, PASSWORD_DEFAULT);
-            $stmt = $pdo->prepare(
-                'INSERT INTO users (name, email, password_hash, role, school_id, nip) VALUES (?, ?, ?, "pengawas", NULL, ?)'
-            );
-            $stmt->execute([$name, $email, $hash, $nip]);
-            $newId = (int)$pdo->lastInsertId();
-            session_regenerate_id(true);
-            $_SESSION['akar_user'] = [
-                'id' => $newId,
-                'name' => $name,
-                'email' => $email,
-                'role' => 'pengawas',
-                'school_id' => null,
-                'nip' => $nip,
-            ];
-            header('Location: index.php');
-            exit;
-        }
+    $stmt = $pdo->prepare('SELECT id, name, email, password_hash, role, school_id, nip FROM users WHERE LOWER(email) = ?');
+    $stmt->execute([$email]);
+    $user = $stmt->fetch();
+    if (!$user || !password_verify($password, $user['password_hash'])) {
+        $error = 'Username/email atau kata sandi tidak sesuai.';
     } else {
-        $stmt = $pdo->prepare('SELECT id, name, email, password_hash, role, school_id, nip FROM users WHERE LOWER(email) = ?');
-        $stmt->execute([$email]);
-        $user = $stmt->fetch();
-        if (!$user || !password_verify($password, $user['password_hash'])) {
-            $error = 'Email atau kata sandi tidak sesuai.';
-        } else {
-            session_regenerate_id(true);
-            unset($user['password_hash']);
-            $_SESSION['akar_user'] = $user;
-            header('Location: index.php');
-            exit;
-        }
+        session_regenerate_id(true);
+        unset($user['password_hash']);
+        $_SESSION['akar_user'] = $user;
+        header('Location: index.php');
+        exit;
     }
 }
 ?>
@@ -77,11 +61,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
           <small class="text-white-50">Menguatkan Akar Pembelajaran, Menumbuhkan Dampak pada Murid.</small>
         </div>
         <div class="card-body p-4">
-          <h5 class="fw-bold mb-1"><?= $needsSetup ? 'Aktivasi Akun Pengawas Pertama' : 'Masuk Aplikasi' ?></h5>
+          <h5 class="fw-bold mb-1">Masuk Aplikasi</h5>
           <p class="text-muted small mb-3">
-            <?= $needsSetup
-              ? 'Buat akun Pengawas Sekolah utama untuk memulai penggunaan aplikasi AKAR.'
-              : 'Masukkan email dan kata sandi sesuai akun Anda.' ?>
+            Masukkan username/email dan kata sandi sesuai akun Anda.
           </p>
 
           <?php if ($error !== ''): ?>
@@ -90,28 +72,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
           <form method="post" class="d-grid gap-3">
             <?= csrf_field() ?>
-            <?php if ($needsSetup): ?>
-              <div>
-                <label class="form-label small fw-semibold">Nama Lengkap Pengawas</label>
-                <input type="text" name="name" class="form-control" required>
-              </div>
-              <div>
-                <label class="form-label small fw-semibold">NIP (Opsional)</label>
-                <input type="text" name="nip" class="form-control">
-              </div>
-            <?php endif; ?>
             <div>
-              <label class="form-label small fw-semibold">Email</label>
-              <input type="email" name="email" class="form-control" required>
+              <label class="form-label small fw-semibold">Username / Email</label>
+              <input type="text" name="email" class="form-control" required>
             </div>
             <div>
               <label class="form-label small fw-semibold">Kata Sandi</label>
-              <input type="password" name="password" class="form-control" required <?= $needsSetup ? 'minlength="8"' : '' ?>>
+              <input type="password" name="password" class="form-control" required>
             </div>
             <button type="submit" class="btn text-white fw-semibold" style="background-color: #15803D;">
-              <?= $needsSetup ? 'Aktifkan Akun & Masuk' : 'Masuk' ?>
+              Masuk
             </button>
           </form>
+        </div>
+        <div class="card-footer bg-white text-center text-muted small py-2">
+          AKAR · Pencipta &amp; Pengembang: <strong>Heriansyah, S.Si., S.Pd., M.Pd.</strong>
         </div>
       </div>
     </div>

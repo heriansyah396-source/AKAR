@@ -10,6 +10,7 @@ function render_header(string $title, string $activePage, array $user): void
         ['id' => 'monitoring', 'href' => 'monitoring_list.php', 'label' => 'Pemantauan Akademik'],
         ['id' => 'followups', 'href' => 'follow_ups.php', 'label' => 'Tindak Lanjut'],
         ['id' => 'coaching', 'href' => 'coaching_reflections.php', 'label' => 'Pembinaan & Refleksi'],
+        ['id' => 'computational', 'href' => 'computational_analyses.php', 'label' => 'Analisis Komputasional'],
     ];
     if ($user['role'] === 'pengawas') {
         $nav[] = ['id' => 'users', 'href' => 'users.php', 'label' => 'Pengguna & Akses'];
@@ -62,6 +63,9 @@ function render_header(string $title, string $activePage, array $user): void
     <div class="pt-3 border-top border-white border-opacity-10 small">
       <div class="fw-semibold text-white"><?= e($user['name']) ?></div>
       <div class="text-white-50"><?= e(role_label($user['role'])) ?></div>
+      <div class="text-white-50 mt-2 pt-2 border-top border-white border-opacity-10" style="font-size: 0.7rem;">
+        Dibuat oleh Heriansyah, S.Si., S.Pd., M.Pd.
+      </div>
     </div>
   </aside>
 
@@ -112,6 +116,10 @@ function render_footer(): void
 {
     ?>
     </main>
+    <footer class="no-print border-top bg-white px-4 py-3 text-muted small d-flex flex-wrap justify-content-between gap-2">
+      <span>AKAR — Aktif, Kontekstual, Aplikatif, dan Reflektif</span>
+      <span>Dikembangkan oleh <strong>Heriansyah, S.Si., S.Pd., M.Pd.</strong></span>
+    </footer>
   </div>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>

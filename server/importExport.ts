@@ -451,6 +451,19 @@ importRouter.get('/template', requireAuth, async (req: AuthenticatedRequest, res
             ],
           }),
           makeBoxTable(tpl.priorityIssues),
+          new Paragraph({
+            alignment: AlignmentType.CENTER,
+            spacing: { before: 240, after: 40 },
+            children: [
+              new TextRun({
+                text: 'AKAR (Aktif, Kontekstual, Aplikatif, dan Reflektif) · Dikembangkan oleh Heriansyah, S.Si., S.Pd., M.Pd.',
+                italics: true,
+                size: 16,
+                color: '64748B',
+                font: 'Calibri',
+              }),
+            ],
+          }),
         ],
       },
     ],

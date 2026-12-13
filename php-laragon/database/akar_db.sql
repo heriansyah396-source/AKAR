@@ -169,3 +169,34 @@ CREATE TABLE IF NOT EXISTS coaching_reflections (
     REFERENCES monitoring(id) ON DELETE SET NULL
 ) ENGINE=InnoDB;
 
+CREATE TABLE IF NOT EXISTS computational_analyses (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  school_id INT UNSIGNED NOT NULL,
+  teacher_id INT UNSIGNED NOT NULL,
+  supervisor_id INT UNSIGNED NOT NULL,
+  monitoring_id INT UNSIGNED NULL,
+  session_date DATE NOT NULL,
+  subject_name VARCHAR(140) NOT NULL DEFAULT '',
+  class_name VARCHAR(60) NOT NULL DEFAULT '',
+  supervision_case TEXT NULL,
+  ct_decomposition TEXT NULL,
+  ct_pattern_recognition TEXT NULL,
+  ct_abstraction TEXT NULL,
+  ct_algorithmic_thinking TEXT NULL,
+  reflection TEXT NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  INDEX idx_ct_school (school_id),
+  INDEX idx_ct_teacher (teacher_id),
+  INDEX idx_ct_date (session_date),
+  CONSTRAINT fk_ct_school FOREIGN KEY (school_id)
+    REFERENCES schools(id) ON DELETE CASCADE,
+  CONSTRAINT fk_ct_teacher FOREIGN KEY (teacher_id)
+    REFERENCES teachers(id) ON DELETE CASCADE,
+  CONSTRAINT fk_ct_supervisor FOREIGN KEY (supervisor_id)
+    REFERENCES users(id) ON DELETE RESTRICT,
+  CONSTRAINT fk_ct_monitoring FOREIGN KEY (monitoring_id)
+    REFERENCES monitoring(id) ON DELETE SET NULL
+) ENGINE=InnoDB;
+
+

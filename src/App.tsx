@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { apiRequest, setAuthToken } from './api';
 import type { User } from './types';
 import { AuthScreen } from './components/AuthScreen';
@@ -12,31 +12,22 @@ import { MonitoringFormView } from './components/MonitoringFormView';
 import { MonitoringDetailReportView } from './components/MonitoringDetailReportView';
 import { FollowUpsView } from './components/FollowUpsView';
 import { CoachingReflectionsView } from './components/CoachingReflectionsView';
+import { ComputationalAnalysisView } from './components/ComputationalAnalysisView';
 
 type MonitoringSubView =
   | { mode: 'list' }
   | { mode: 'create'; presetSchoolId?: number | null; presetTeacherId?: number | null }
   | { mode: 'edit'; monitoringId: number }
-  | { mode: 'detail'; monitoringId: number };
+  | { mode: 'detail'; monitoringId: number; autoPrint?: boolean };
 
 export default function App() {
-  const [bootLoading, setBootLoading] = useState(true);
-  const [needsSetup, setNeedsSetup] = useState(false);
   const [user, setUser] = useState<User | null>(null);
 
   const [activeNav, setActiveNav] = useState<NavSection>('dashboard');
   const [teacherSchoolFilter, setTeacherSchoolFilter] = useState<number | null>(null);
   const [monitoringView, setMonitoringView] = useState<MonitoringSubView>({ mode: 'list' });
 
-  useEffect(() => {
-    apiRequest<{ needsSetup: boolean }>('/auth/bootstrap-status')
-      .then((res) => setNeedsSetup(res.needsSetup))
-      .catch(() => setNeedsSetup(false))
-      .finally(() => setBootLoading(false));
-  }, []);
-
   function handleAuthenticated(loggedInUser: User) {
-    setNeedsSetup(false);
     setUser(loggedInUser);
     setActiveNav('dashboard');
     setMonitoringView({ mode: 'list' });
@@ -50,10 +41,6 @@ export default function App() {
     }
     setAuthToken(null);
     setUser(null);
-    const status = await apiRequest<{ needsSetup: boolean }>('/auth/bootstrap-status').catch(
-      () => ({ needsSetup: false })
-    );
-    setNeedsSetup(status.needsSetup);
   }
 
   function handleNavigate(section: NavSection) {
@@ -78,6 +65,8 @@ export default function App() {
         return 'Tindak Lanjut';
       case 'coaching':
         return 'Pembinaan & Refleksi';
+      case 'computational':
+        return 'Analisis Pemecahan Masalah (CT)';
       case 'users':
         return 'Pengguna & Hak Akses';
       case 'monitoring':
@@ -88,16 +77,8 @@ export default function App() {
     }
   }
 
-  if (bootLoading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-slate-50 text-sm text-slate-600">
-        Memuat aplikasi AKAR...
-      </div>
-    );
-  }
-
   if (!user) {
-    return <AuthScreen needsSetup={needsSetup} onAuthenticated={handleAuthenticated} />;
+    return <AuthScreen onAuthenticated={handleAuthenticated} />;
   }
 
   return (
@@ -177,8 +158,12 @@ export default function App() {
               monitoringView.mode === 'create' ? monitoringView.presetTeacherId : null
             }
             onCancel={() => setMonitoringView({ mode: 'list' })}
-            onSaved={(savedId) =>
-              setMonitoringView({ mode: 'detail', monitoringId: savedId })
+            onSaved={(savedId, afterSave) =>
+              setMonitoringView({
+                mode: 'detail',
+                monitoringId: savedId,
+                autoPrint: afterSave === 'pdf',
+              })
             }
           />
         )}
@@ -187,6 +172,7 @@ export default function App() {
         <MonitoringDetailReportView
           user={user}
           monitoringId={monitoringView.monitoringId}
+          autoPrint={monitoringView.autoPrint}
           onBack={() => setMonitoringView({ mode: 'list' })}
           onEdit={(id) => setMonitoringView({ mode: 'edit', monitoringId: id })}
         />
@@ -203,6 +189,8 @@ export default function App() {
       )}
 
       {activeNav === 'coaching' && <CoachingReflectionsView user={user} />}
+
+      {activeNav === 'computational' && <ComputationalAnalysisView user={user} />}
 
       {activeNav === 'users' && user.role === 'pengawas' && (
         <UsersView currentUser={user} />

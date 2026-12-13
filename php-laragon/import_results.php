@@ -154,6 +154,7 @@ if (isset($_GET['download'])) {
         . '<w:tbl><w:tblPr><w:tblW w:w="10200" w:type="dxa"/>' . docx_table_borders() . '</w:tblPr><w:tr>' . docx_cell($conclusionVal !== '' ? $conclusionVal : "\n", 10200) . '</w:tr></w:tbl>'
         . '<w:p><w:pPr><w:spacing w:before="220" w:after="80"/></w:pPr><w:r><w:rPr><w:b/><w:sz w:val="20"/><w:color w:val="0F2942"/></w:rPr><w:t>6. Tentukan prioritas masalah yang perlu segera dibenahi oleh pengawas agar implementasi PM dan KKA dapat berdampak langsung pada murid.</w:t></w:r></w:p>'
         . '<w:tbl><w:tblPr><w:tblW w:w="10200" w:type="dxa"/>' . docx_table_borders() . '</w:tblPr><w:tr>' . docx_cell($priorityVal !== '' ? $priorityVal : "\n", 10200) . '</w:tr></w:tbl>'
+        . '<w:p><w:pPr><w:jc w:val="center"/><w:spacing w:before="240" w:after="40"/></w:pPr><w:r><w:rPr><w:i/><w:sz w:val="16"/><w:color w:val="64748B"/></w:rPr><w:t>AKAR (Aktif, Kontekstual, Aplikatif, dan Reflektif) · Dikembangkan oleh Heriansyah, S.Si., S.Pd., M.Pd.</w:t></w:r></w:p>'
         . '<w:sectPr><w:pgMar w:top="720" w:right="720" w:bottom="720" w:left="720"/></w:sectPr>'
         . '</w:body></w:document>';
 

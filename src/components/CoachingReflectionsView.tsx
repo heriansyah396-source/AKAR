@@ -6,6 +6,7 @@ import {
   CheckSquare,
   Download,
   Eye,
+  FileText,
   Pencil,
   Plus,
   Printer,
@@ -16,6 +17,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { apiRequest, downloadCoachingDocx } from '../api';
+import { CoachingImportModal } from './CoachingImportModal';
 import {
   COACHING_PRODUCTS_LIST,
   COACHING_TASK1_ASPECTS,
@@ -73,6 +75,7 @@ export const CoachingReflectionsView: React.FC<CoachingReflectionsViewProps> = (
   const [saving, setSaving] = useState(false);
   const [downloadingId, setDownloadingId] = useState<number | null>(null);
   const [detailItem, setDetailItem] = useState<CoachingReflection | null>(null);
+  const [importOpen, setImportOpen] = useState(false);
 
   const [schoolId, setSchoolId] = useState(
     user.role === 'kepala_sekolah' && user.school_id ? String(user.school_id) : ''
@@ -283,8 +286,7 @@ export const CoachingReflectionsView: React.FC<CoachingReflectionsViewProps> = (
     setProducts((prev) => prev.map((p) => (p.key === key ? { ...p, notes } : p)));
   }
 
-  async function handleSave(e: React.FormEvent) {
-    e.preventDefault();
+  async function submitCoaching(afterSave: 'detail' | 'pdf' | 'word' = 'detail') {
     setError('');
     if (!schoolId || !teacherId || !sessionDate) {
       setError('Sekolah, guru yang dibina, dan tanggal sesi wajib diisi.');
@@ -331,14 +333,27 @@ export const CoachingReflectionsView: React.FC<CoachingReflectionsViewProps> = (
         saved = res.item;
       }
 
+      if (afterSave === 'word') {
+        await downloadCoachingDocx(saved.id);
+      }
+
       setDetailItem(saved);
       setMode({ kind: 'detail', id: saved.id });
+
+      if (afterSave === 'pdf') {
+        setTimeout(() => window.print(), 250);
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Gagal menyimpan lembar pembinaan.');
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } finally {
       setSaving(false);
     }
+  }
+
+  function handleSave(e: React.FormEvent) {
+    e.preventDefault();
+    void submitCoaching('detail');
   }
 
   const filteredTeachers = teachers.filter((t) =>
@@ -377,6 +392,14 @@ export const CoachingReflectionsView: React.FC<CoachingReflectionsViewProps> = (
           <div className="flex flex-wrap items-center gap-2.5 shrink-0">
             <button
               type="button"
+              onClick={() => setImportOpen(true)}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-sm font-medium text-slate-700 cursor-pointer whitespace-nowrap"
+            >
+              <FileText className="w-4 h-4 text-[#0F2942]" />
+              <span>Format & Impor Word</span>
+            </button>
+            <button
+              type="button"
               disabled={downloadingId === detailItem.id}
               onClick={() => handleDownloadWord(detailItem.id)}
               className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-sm font-medium text-slate-700 cursor-pointer whitespace-nowrap"
@@ -400,7 +423,7 @@ export const CoachingReflectionsView: React.FC<CoachingReflectionsViewProps> = (
               className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#0F2942] hover:bg-[#163859] text-white text-sm font-semibold cursor-pointer whitespace-nowrap"
             >
               <Printer className="w-4 h-4" />
-              <span>Cetak / PDF</span>
+              <span>Cetak / Simpan PDF</span>
             </button>
           </div>
         </div>
@@ -643,7 +666,19 @@ export const CoachingReflectionsView: React.FC<CoachingReflectionsViewProps> = (
               </div>
             </div>
           </section>
+
+          <footer className="pt-4 border-t border-slate-100 text-center text-[11px] text-slate-400">
+            Instrumen AKAR (Aktif, Kontekstual, Aplikatif, dan Reflektif) · Dikembangkan oleh Heriansyah, S.Si., S.Pd., M.Pd.
+          </footer>
         </article>
+
+        <CoachingImportModal
+          open={importOpen}
+          user={user}
+          coachingId={detailItem.id}
+          onClose={() => setImportOpen(false)}
+          onImported={(id) => openDetail(id)}
+        />
       </div>
     );
   }
@@ -676,21 +711,39 @@ export const CoachingReflectionsView: React.FC<CoachingReflectionsViewProps> = (
             </div>
           </div>
 
-          <div className="flex items-center gap-2.5 shrink-0">
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
             <button
               type="button"
               onClick={() => setMode({ kind: 'list' })}
-              className="px-4 py-2 rounded-lg border border-slate-300 bg-white text-sm font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
+              className="px-3.5 py-2 rounded-lg border border-slate-300 bg-white text-sm font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
             >
               Batal
             </button>
             <button
+              type="button"
+              disabled={saving}
+              onClick={() => void submitCoaching('word')}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 disabled:opacity-60 text-slate-700 text-sm font-medium cursor-pointer whitespace-nowrap"
+            >
+              <Download className="w-4 h-4 text-[#15803D]" />
+              <span>Simpan &amp; Unduh Word</span>
+            </button>
+            <button
+              type="button"
+              disabled={saving}
+              onClick={() => void submitCoaching('pdf')}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#0F2942] hover:bg-[#163859] disabled:opacity-60 text-white text-sm font-semibold cursor-pointer whitespace-nowrap"
+            >
+              <Printer className="w-4 h-4" />
+              <span>Simpan &amp; Cetak PDF</span>
+            </button>
+            <button
               type="submit"
               disabled={saving}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#15803D] hover:bg-[#166534] disabled:opacity-60 text-white text-sm font-semibold cursor-pointer"
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#15803D] hover:bg-[#166534] disabled:opacity-60 text-white text-sm font-semibold cursor-pointer whitespace-nowrap"
             >
               <Save className="w-4 h-4" />
-              <span>{saving ? 'Menyimpan...' : 'Simpan Pembinaan'}</span>
+              <span>{saving ? 'Menyimpan...' : 'Simpan'}</span>
             </button>
           </div>
         </div>
@@ -1100,13 +1153,31 @@ export const CoachingReflectionsView: React.FC<CoachingReflectionsViewProps> = (
           />
         </section>
 
-        <div className="flex items-center justify-end gap-3 pt-2">
+        <div className="flex flex-wrap items-center justify-end gap-2.5 pt-2">
           <button
             type="button"
             onClick={() => setMode({ kind: 'list' })}
             className="px-4 py-2.5 rounded-lg border border-slate-300 bg-white text-sm font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
           >
             Batal
+          </button>
+          <button
+            type="button"
+            disabled={saving}
+            onClick={() => void submitCoaching('word')}
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 disabled:opacity-60 text-slate-700 text-sm font-medium cursor-pointer"
+          >
+            <Download className="w-4 h-4 text-[#15803D]" />
+            <span>Simpan &amp; Unduh Word (.docx)</span>
+          </button>
+          <button
+            type="button"
+            disabled={saving}
+            onClick={() => void submitCoaching('pdf')}
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-[#0F2942] hover:bg-[#163859] disabled:opacity-60 text-white text-sm font-semibold cursor-pointer"
+          >
+            <Printer className="w-4 h-4" />
+            <span>Simpan &amp; Cetak PDF</span>
           </button>
           <button
             type="submit"
@@ -1134,16 +1205,26 @@ export const CoachingReflectionsView: React.FC<CoachingReflectionsViewProps> = (
             lanjut (Tugas 3), produk pendampingan, dan refleksi individu pengawas.
           </p>
         </div>
-        {canCreateOrEdit && (
+        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
           <button
             type="button"
-            onClick={openCreate}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-[#15803D] hover:bg-[#166534] text-white text-sm font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            onClick={() => setImportOpen(true)}
+            className="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-sm font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
-            <Plus className="w-4 h-4" />
-            <span>Buat Pembinaan Baru</span>
+            <FileText className="w-4 h-4 text-[#0F2942]" />
+            <span>Format & Impor Word</span>
           </button>
-        )}
+          {canCreateOrEdit && (
+            <button
+              type="button"
+              onClick={openCreate}
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-[#15803D] hover:bg-[#166534] text-white text-sm font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <Plus className="w-4 h-4" />
+              <span>Buat Pembinaan Baru</span>
+            </button>
+          )}
+        </div>
       </div>
 
       <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
@@ -1292,6 +1373,13 @@ export const CoachingReflectionsView: React.FC<CoachingReflectionsViewProps> = (
           </div>
         )}
       </div>
+
+      <CoachingImportModal
+        open={importOpen}
+        user={user}
+        onClose={() => setImportOpen(false)}
+        onImported={() => loadList(query, schoolFilter)}
+      />
     </div>
   );
 };

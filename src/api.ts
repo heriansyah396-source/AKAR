@@ -153,3 +153,124 @@ export async function downloadCoachingDocx(id: number): Promise<void> {
   URL.revokeObjectURL(url);
 }
 
+export async function downloadCoachingTemplate(coachingId?: number | null): Promise<void> {
+  const headers = new Headers();
+  if (memoryToken) {
+    headers.set('Authorization', `Bearer ${memoryToken}`);
+  }
+  const qs = coachingId ? `?id=${coachingId}` : '';
+  const res = await fetch(`/api/coaching/template${qs}`, { headers });
+  if (!res.ok) {
+    let msg = 'Gagal mengunduh format Word (.docx).';
+    try {
+      const data = await res.json();
+      if (data?.error) msg = data.error;
+    } catch {
+      // ignore
+    }
+    throw new ApiError(msg, res.status);
+  }
+  const blob = await res.blob();
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = coachingId
+    ? `format-impor-pembinaan-${coachingId}.docx`
+    : 'format-impor-pembinaan-refleksi-akar.docx';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+}
+
+export interface CoachingImportSummary {
+  ok: boolean;
+  id: number;
+  createdCount: number;
+  updatedCount: number;
+}
+
+export async function importCoachingDocx(file: File): Promise<CoachingImportSummary> {
+  const fd = new FormData();
+  fd.append('file', file);
+  return apiRequest<CoachingImportSummary>('/coaching/import', {
+    method: 'POST',
+    body: fd,
+  });
+}
+
+export async function downloadComputationalDocx(id: number): Promise<void> {
+  const headers = new Headers();
+  if (memoryToken) {
+    headers.set('Authorization', `Bearer ${memoryToken}`);
+  }
+  const res = await fetch(`/api/computational/${id}/docx`, { headers });
+  if (!res.ok) {
+    let msg = 'Gagal mengunduh dokumen Word (.docx).';
+    try {
+      const data = await res.json();
+      if (data?.error) msg = data.error;
+    } catch {
+      // ignore
+    }
+    throw new ApiError(msg, res.status);
+  }
+  const blob = await res.blob();
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `analisis-komputasional-akar-${id}.docx`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+}
+
+export async function downloadComputationalTemplate(analysisId?: number | null): Promise<void> {
+  const headers = new Headers();
+  if (memoryToken) {
+    headers.set('Authorization', `Bearer ${memoryToken}`);
+  }
+  const qs = analysisId ? `?id=${analysisId}` : '';
+  const res = await fetch(`/api/computational/template${qs}`, { headers });
+  if (!res.ok) {
+    let msg = 'Gagal mengunduh format Word (.docx).';
+    try {
+      const data = await res.json();
+      if (data?.error) msg = data.error;
+    } catch {
+      // ignore
+    }
+    throw new ApiError(msg, res.status);
+  }
+  const blob = await res.blob();
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = analysisId
+    ? `format-impor-analisis-komputasional-${analysisId}.docx`
+    : 'format-impor-analisis-komputasional-akar.docx';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+}
+
+export interface ComputationalImportSummary {
+  ok: boolean;
+  id: number;
+  createdCount: number;
+  updatedCount: number;
+}
+
+export async function importComputationalDocx(file: File): Promise<ComputationalImportSummary> {
+  const fd = new FormData();
+  fd.append('file', file);
+  return apiRequest<ComputationalImportSummary>('/computational/import', {
+    method: 'POST',
+    body: fd,
+  });
+}
+
+
+

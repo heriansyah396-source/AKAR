@@ -23,10 +23,12 @@ import {
 } from './instruments.ts';
 import importRouter from './importExport.ts';
 import coachingRouter from './coaching.ts';
+import computationalRouter from './computational.ts';
 
 const router = express.Router();
 router.use('/import', importRouter);
 router.use('/coaching', coachingRouter);
+router.use('/computational', computationalRouter);
 
 const ALLOWED_EXTENSIONS = new Set(['.jpg', '.jpeg', '.png', '.webp', '.pdf', '.doc', '.docx']);
 const ALLOWED_MIME_TYPES = new Set([
@@ -128,57 +130,41 @@ function safeUnlinkUpload(fileName: string): void {
   }
 }
 
-// ---------- AUTH & FIRST-RUN SETUP ----------
+// ---------- AUTH & DEFAULT SUPERVISOR ----------
+
+function ensureDefaultSupervisor(): void {
+  const row = db.prepare('SELECT COUNT(*) AS count FROM users').get() as { count: number };
+  if (row.count === 0) {
+    const passwordHash = hashPassword('190883');
+    db.prepare(
+      `INSERT INTO users (name, email, password_hash, role, school_id, nip)
+       VALUES (?, ?, ?, 'pengawas', NULL, '')`
+    ).run('Heriansyah, S.Si., S.Pd., M.Pd.', 'heriansyah396@gmail.com', passwordHash);
+  } else {
+    db.prepare(
+      `UPDATE users SET name = ? WHERE lower(email) = 'heriansyah396@gmail.com' AND name = 'Pengawas Utama'`
+    ).run('Heriansyah, S.Si., S.Pd., M.Pd.');
+  }
+}
+
+ensureDefaultSupervisor();
 
 router.get('/auth/bootstrap-status', (_req, res: Response) => {
-  const row = db.prepare('SELECT COUNT(*) AS count FROM users').get() as { count: number };
-  res.json({ needsSetup: row.count === 0 });
+  ensureDefaultSupervisor();
+  res.json({ needsSetup: false });
 });
 
-router.post('/auth/bootstrap', (req, res: Response) => {
-  const existing = db.prepare('SELECT COUNT(*) AS count FROM users').get() as { count: number };
-  if (existing.count > 0) {
-    res.status(409).json({ error: 'Akun pengawas utama sudah diaktifkan sebelumnya.' });
-    return;
-  }
-
-  const name = cleanStr(req.body?.name, 120);
-  const email = cleanStr(req.body?.email, 150).toLowerCase();
-  const password = typeof req.body?.password === 'string' ? req.body.password : '';
-  const nip = cleanStr(req.body?.nip, 40);
-
-  if (!name || !email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-    res.status(400).json({ error: 'Nama lengkap dan email yang valid wajib diisi.' });
-    return;
-  }
-  if (password.length < 8) {
-    res.status(400).json({ error: 'Kata sandi minimal 8 karakter.' });
-    return;
-  }
-
-  const passwordHash = hashPassword(password);
-  const result = db
-    .prepare(
-      `INSERT INTO users (name, email, password_hash, role, school_id, nip)
-       VALUES (?, ?, ?, 'pengawas', NULL, ?)`
-    )
-    .run(name, email, passwordHash, nip);
-
-  const userId = Number(result.lastInsertRowid);
-  const token = createSession(userId);
-  const user = db
-    .prepare('SELECT id, name, email, role, school_id, nip FROM users WHERE id = ?')
-    .get(userId) as unknown as AuthUser;
-
-  res.status(201).json({ token, user });
+router.post('/auth/bootstrap', (_req, res: Response) => {
+  res.status(409).json({ error: 'Akun pengawas utama sudah aktif. Silakan masuk langsung.' });
 });
 
 router.post('/auth/login', (req, res: Response) => {
-  const email = cleanStr(req.body?.email, 150).toLowerCase();
+  ensureDefaultSupervisor();
+  const identifier = cleanStr(req.body?.email || req.body?.username, 150).toLowerCase();
   const password = typeof req.body?.password === 'string' ? req.body.password : '';
 
-  if (!email || !password) {
-    res.status(400).json({ error: 'Email dan kata sandi wajib diisi.' });
+  if (!identifier || !password) {
+    res.status(400).json({ error: 'Username/email dan kata sandi wajib diisi.' });
     return;
   }
 
@@ -186,7 +172,7 @@ router.post('/auth/login', (req, res: Response) => {
     .prepare(
       'SELECT id, name, email, password_hash, role, school_id, nip FROM users WHERE lower(email) = ?'
     )
-    .get(email) as (AuthUser & { password_hash: string }) | undefined;
+    .get(identifier) as (AuthUser & { password_hash: string }) | undefined;
 
   if (!userRow || !verifyPassword(password, userRow.password_hash)) {
     res.status(401).json({ error: 'Email atau kata sandi tidak sesuai.' });

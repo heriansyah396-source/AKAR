@@ -122,6 +122,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && in_array($user['role'], ['pengawas'
                     json_encode($products, JSON_UNESCAPED_UNICODE),
                     trim((string)($_POST['individual_reflection'] ?? '')),
                 ]);
+                $newId = (int)$pdo->lastInsertId();
+                $afterSave = (string)($_POST['after_save'] ?? 'detail');
+                if ($afterSave === 'word') {
+                    header('Location: import_coaching.php?download=1&id=' . $newId);
+                    exit;
+                } elseif ($afterSave === 'pdf') {
+                    header('Location: coaching_reflections.php?view=' . $newId . '&autoprint=1');
+                    exit;
+                }
                 $notice = 'Lembar pembinaan dan refleksi baru berhasil disimpan.';
             }
         }
@@ -205,7 +214,11 @@ render_header('Pembinaan & Refleksi', 'coaching', $user);
   ?>
   <div class="d-flex justify-content-between align-items-center mb-3 no-print">
     <a href="coaching_reflections.php" class="btn btn-outline-secondary btn-sm">Kembali ke Daftar</a>
-    <button onclick="window.print()" class="btn btn-akar-navy btn-sm">Cetak / Simpan PDF</button>
+    <div class="d-flex flex-wrap gap-2">
+      <a href="import_coaching.php?id=<?= (int)$viewItem['id'] ?>" class="btn btn-outline-secondary btn-sm">Format &amp; Impor Word</a>
+      <a href="import_coaching.php?download=1&amp;id=<?= (int)$viewItem['id'] ?>" class="btn btn-outline-success btn-sm">Unduh Word (.docx)</a>
+      <button onclick="window.print()" class="btn btn-akar-navy btn-sm">Cetak / Simpan PDF</button>
+    </div>
   </div>
   <div class="card border p-4 bg-white">
     <h4 class="fw-bold mb-1" style="color: var(--akar-navy);">Laporan Pembinaan &amp; Refleksi — AKAR</h4>
@@ -261,8 +274,22 @@ render_header('Pembinaan & Refleksi', 'coaching', $user);
     <h6 class="fw-bold">F. Refleksi Individu</h6>
     <p class="small text-muted mb-1">Bagaimana pengawas sekolah memastikan bahwa suasana pembelajaran yang dilakukan guru selain menggembirakan juga mendorong murid memahami, mengaplikasi, dan merefleksi proses belajarnya?</p>
     <p class="small mb-0"><?= nl2br(e($viewItem['individual_reflection'] ?? '-')) ?></p>
+    <div class="pt-3 mt-4 border-top text-center text-muted" style="font-size: 0.75rem;">
+      Instrumen AKAR (Aktif, Kontekstual, Aplikatif, dan Reflektif) · Dikembangkan oleh Heriansyah, S.Si., S.Pd., M.Pd.
+    </div>
   </div>
+  <?php if (isset($_GET['autoprint'])): ?>
+  <script>window.addEventListener('load', function () { window.print(); });</script>
+  <?php endif; ?>
 <?php else: ?>
+
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <div>
+      <h5 class="fw-bold mb-0" style="color: var(--akar-navy);">Pembinaan, Rencana Tindak Lanjut &amp; Refleksi</h5>
+      <div class="small text-muted">Kelola formulir langsung atau gunakan Format Impor Word (.docx) untuk pengisian di luar aplikasi.</div>
+    </div>
+    <a href="import_coaching.php" class="btn btn-outline-success btn-sm">Format &amp; Impor Word (.docx)</a>
+  </div>
 
   <?php if (in_array($user['role'], ['pengawas', 'kepala_sekolah'], true)): ?>
     <div class="card border mb-4">
@@ -362,7 +389,11 @@ render_header('Pembinaan & Refleksi', 'coaching', $user);
           <p class="small text-muted mb-1">Bagaimana pengawas sekolah memastikan bahwa suasana pembelajaran yang dilakukan guru selain menggembirakan juga mendorong murid memahami, mengaplikasi, dan merefleksi proses belajarnya?</p>
           <textarea name="individual_reflection" rows="3" class="form-control form-control-sm mb-3"></textarea>
 
-          <button type="submit" class="btn btn-akar-green btn-sm">Simpan Lembar Pembinaan</button>
+          <div class="d-flex flex-wrap justify-content-end gap-2">
+            <button type="submit" name="after_save" value="word" class="btn btn-outline-success btn-sm">Simpan &amp; Unduh Word (.docx)</button>
+            <button type="submit" name="after_save" value="pdf" class="btn btn-akar-navy btn-sm">Simpan &amp; Cetak PDF</button>
+            <button type="submit" name="after_save" value="detail" class="btn btn-akar-green btn-sm">Simpan Lembar Pembinaan</button>
+          </div>
         </form>
       </div>
     </div>
@@ -386,6 +417,7 @@ render_header('Pembinaan & Refleksi', 'coaching', $user);
               <td>
                 <div class="d-flex gap-2">
                   <a href="coaching_reflections.php?view=<?= (int)$it['id'] ?>" class="btn btn-sm btn-outline-primary">Detail / PDF</a>
+                  <a href="import_coaching.php?download=1&amp;id=<?= (int)$it['id'] ?>" class="btn btn-sm btn-outline-success">Word</a>
                   <?php if (in_array($user['role'], ['pengawas', 'kepala_sekolah'], true)): ?>
                     <form method="post" class="d-inline">
                       <?= csrf_field() ?>

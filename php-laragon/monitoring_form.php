@@ -88,7 +88,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
 
             $pdo->commit();
-            header('Location: monitoring_detail.php?id=' . $monitoringId);
+            $afterSave = (string)($_POST['after_save'] ?? 'detail');
+            if ($afterSave === 'word') {
+                header('Location: import_results.php?download=1&monitoring_id=' . $monitoringId);
+            } elseif ($afterSave === 'pdf') {
+                header('Location: monitoring_detail.php?id=' . $monitoringId . '&autoprint=1');
+            } else {
+                header('Location: monitoring_detail.php?id=' . $monitoringId);
+            }
             exit;
         } catch (Throwable $ex) {
             $pdo->rollBack();
@@ -204,9 +211,11 @@ render_header('Buat Pemantauan', 'monitoring', $user);
     </div>
   <?php endforeach; ?>
 
-  <div class="d-flex justify-content-end gap-2">
+  <div class="d-flex flex-wrap justify-content-end gap-2">
     <a href="monitoring_list.php" class="btn btn-outline-secondary">Batal</a>
-    <button type="submit" class="btn btn-akar-green fw-semibold">Simpan Pemantauan</button>
+    <button type="submit" name="after_save" value="word" class="btn btn-outline-success fw-semibold">Simpan &amp; Unduh Word (.docx)</button>
+    <button type="submit" name="after_save" value="pdf" class="btn btn-akar-navy fw-semibold">Simpan &amp; Cetak PDF</button>
+    <button type="submit" name="after_save" value="detail" class="btn btn-akar-green fw-semibold">Simpan Pemantauan</button>
   </div>
 </form>
 

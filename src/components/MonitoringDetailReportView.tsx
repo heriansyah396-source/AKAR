@@ -3,6 +3,7 @@ import {
   ArrowLeft,
   CheckCircle2,
   Clock,
+  Download,
   Eye,
   FileText,
   Image as ImageIcon,
@@ -11,7 +12,7 @@ import {
   Sprout,
   Upload,
 } from 'lucide-react';
-import { apiRequest } from '../api';
+import { apiRequest, downloadImportTemplate } from '../api';
 import type { EvidenceItem, FollowUpStatus, MonitoringFull, User } from '../types';
 import { EvidencePreviewModal } from './EvidenceModal';
 import { ImportExportModal } from './ImportExportModal';
@@ -19,6 +20,7 @@ import { ImportExportModal } from './ImportExportModal';
 interface MonitoringDetailReportViewProps {
   user: User;
   monitoringId: number;
+  autoPrint?: boolean;
   onBack: () => void;
   onEdit: (id: number) => void;
 }
@@ -26,6 +28,7 @@ interface MonitoringDetailReportViewProps {
 export const MonitoringDetailReportView: React.FC<MonitoringDetailReportViewProps> = ({
   user,
   monitoringId,
+  autoPrint = false,
   onBack,
   onEdit,
 }) => {
@@ -35,6 +38,7 @@ export const MonitoringDetailReportView: React.FC<MonitoringDetailReportViewProp
   const [previewItem, setPreviewItem] = useState<EvidenceItem | null>(null);
   const [savingDetailId, setSavingDetailId] = useState<number | null>(null);
   const [uploadingDetailId, setUploadingDetailId] = useState<number | null>(null);
+  const [downloadingWord, setDownloadingWord] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
 
   const canEdit = user.role === 'pengawas' || user.role === 'kepala_sekolah';
@@ -57,6 +61,26 @@ export const MonitoringDetailReportView: React.FC<MonitoringDetailReportViewProp
   useEffect(() => {
     loadDetail();
   }, [monitoringId]);
+
+  useEffect(() => {
+    if (autoPrint && data && !loading) {
+      const timer = setTimeout(() => window.print(), 250);
+      return () => clearTimeout(timer);
+    }
+  }, [autoPrint, data, loading]);
+
+  async function handleDownloadWord() {
+    if (!data) return;
+    setDownloadingWord(true);
+    setError('');
+    try {
+      await downloadImportTemplate(data.id);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Gagal mengunduh dokumen Word.');
+    } finally {
+      setDownloadingWord(false);
+    }
+  }
 
   async function handleQuickFollowUpUpdate(
     detailId: number,
@@ -153,8 +177,17 @@ export const MonitoringDetailReportView: React.FC<MonitoringDetailReportViewProp
             onClick={() => setImportOpen(true)}
             className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-sm font-medium text-slate-700 cursor-pointer"
           >
-            <FileText className="w-4 h-4 text-[#15803D]" />
-            <span>Format & Impor Word</span>
+            <FileText className="w-4 h-4 text-[#0F2942]" />
+            <span>Format &amp; Impor Word</span>
+          </button>
+          <button
+            type="button"
+            disabled={downloadingWord}
+            onClick={handleDownloadWord}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 disabled:opacity-60 text-sm font-medium text-slate-700 cursor-pointer"
+          >
+            <Download className="w-4 h-4 text-[#15803D]" />
+            <span>{downloadingWord ? 'Menyiapkan...' : 'Unduh Word (.docx)'}</span>
           </button>
           {canEdit && (
             <button
@@ -471,6 +504,10 @@ export const MonitoringDetailReportView: React.FC<MonitoringDetailReportViewProp
             </div>
           </div>
         </section>
+
+        <footer className="pt-4 border-t border-slate-100 text-center text-[11px] text-slate-400">
+          Instrumen AKAR (Aktif, Kontekstual, Aplikatif, dan Reflektif) · Dikembangkan oleh Heriansyah, S.Si., S.Pd., M.Pd.
+        </footer>
       </article>
 
       <EvidencePreviewModal item={previewItem} onClose={() => setPreviewItem(null)} />

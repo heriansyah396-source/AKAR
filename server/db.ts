@@ -142,6 +142,25 @@ db.exec(`
     updated_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
   );
 
+  CREATE TABLE IF NOT EXISTS computational_analyses (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    school_id INTEGER NOT NULL REFERENCES schools(id) ON DELETE CASCADE,
+    teacher_id INTEGER NOT NULL REFERENCES teachers(id) ON DELETE CASCADE,
+    supervisor_id INTEGER NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+    monitoring_id INTEGER REFERENCES monitoring(id) ON DELETE SET NULL,
+    session_date TEXT NOT NULL,
+    subject_name TEXT NOT NULL DEFAULT '',
+    class_name TEXT NOT NULL DEFAULT '',
+    supervision_case TEXT NOT NULL DEFAULT '',
+    ct_decomposition TEXT NOT NULL DEFAULT '',
+    ct_pattern_recognition TEXT NOT NULL DEFAULT '',
+    ct_abstraction TEXT NOT NULL DEFAULT '',
+    ct_algorithmic_thinking TEXT NOT NULL DEFAULT '',
+    reflection TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
+    updated_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
+  );
+
   CREATE INDEX IF NOT EXISTS idx_users_role ON users(role);
   CREATE INDEX IF NOT EXISTS idx_users_school ON users(school_id);
   CREATE INDEX IF NOT EXISTS idx_teachers_school ON teachers(school_id);
@@ -155,6 +174,9 @@ db.exec(`
   CREATE INDEX IF NOT EXISTS idx_coaching_school ON coaching_reflections(school_id);
   CREATE INDEX IF NOT EXISTS idx_coaching_teacher ON coaching_reflections(teacher_id);
   CREATE INDEX IF NOT EXISTS idx_coaching_date ON coaching_reflections(session_date);
+  CREATE INDEX IF NOT EXISTS idx_ct_school ON computational_analyses(school_id);
+  CREATE INDEX IF NOT EXISTS idx_ct_teacher ON computational_analyses(teacher_id);
+  CREATE INDEX IF NOT EXISTS idx_ct_date ON computational_analyses(session_date);
 `);
 
 function ensureColumn(table: string, column: string, definition: string) {

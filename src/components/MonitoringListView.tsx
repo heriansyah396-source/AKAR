@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import {
   ClipboardCheck,
+  Download,
   Eye,
   FileText,
   Pencil,
@@ -8,7 +9,7 @@ import {
   Search,
   Trash2,
 } from 'lucide-react';
-import { apiRequest } from '../api';
+import { apiRequest, downloadImportTemplate } from '../api';
 import type { MonitoringSummary, School, User } from '../types';
 import { ImportExportModal } from './ImportExportModal';
 
@@ -32,6 +33,7 @@ export const MonitoringListView: React.FC<MonitoringListViewProps> = ({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [importOpen, setImportOpen] = useState(false);
+  const [downloadingId, setDownloadingId] = useState<number | null>(null);
 
   const canCreateOrEdit = user.role === 'pengawas' || user.role === 'kepala_sekolah';
 
@@ -72,6 +74,18 @@ export const MonitoringListView: React.FC<MonitoringListViewProps> = ({
       await loadRecords(query, schoolFilter);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Gagal menghapus pemantauan.');
+    }
+  }
+
+  async function handleDownloadWord(id: number) {
+    setDownloadingId(id);
+    setError('');
+    try {
+      await downloadImportTemplate(id);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Gagal mengunduh dokumen Word.');
+    } finally {
+      setDownloadingId(null);
     }
   }
 
@@ -220,6 +234,15 @@ export const MonitoringListView: React.FC<MonitoringListViewProps> = ({
                         >
                           <Eye className="w-3.5 h-3.5" />
                           <span>Detail / PDF</span>
+                        </button>
+                        <button
+                          type="button"
+                          disabled={downloadingId === m.id}
+                          onClick={() => handleDownloadWord(m.id)}
+                          title="Unduh Word (.docx)"
+                          className="p-1.5 rounded-md border border-slate-200 text-[#15803D] hover:bg-emerald-50 disabled:opacity-60 cursor-pointer"
+                        >
+                          <Download className="w-3.5 h-3.5" />
                         </button>
                         {canCreateOrEdit && (
                           <>

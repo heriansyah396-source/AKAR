@@ -3,6 +3,7 @@ import {
   BookOpenCheck,
   Building2,
   ClipboardCheck,
+  Cpu,
   LayoutDashboard,
   ListChecks,
   LogOut,
@@ -21,6 +22,7 @@ export type NavSection =
   | 'monitoring'
   | 'followups'
   | 'coaching'
+  | 'computational'
   | 'users';
 
 interface LayoutProps {
@@ -54,6 +56,12 @@ export const Layout: React.FC<LayoutProps> = ({
     { id: 'monitoring', label: 'Pemantauan Akademik', icon: ClipboardCheck, visible: true },
     { id: 'followups', label: 'Tindak Lanjut', icon: ListChecks, visible: true },
     { id: 'coaching', label: 'Pembinaan & Refleksi', icon: BookOpenCheck, visible: true },
+    {
+      id: 'computational',
+      label: 'Analisis Komputasional',
+      icon: Cpu,
+      visible: true,
+    },
     {
       id: 'users',
       label: 'Pengguna & Akses',
@@ -119,6 +127,9 @@ export const Layout: React.FC<LayoutProps> = ({
         <div className="font-medium text-white truncate">{user.name}</div>
         <div>{ROLE_LABELS[user.role]}</div>
         {user.school_name && <div className="text-slate-400 truncate">{user.school_name}</div>}
+        <div className="pt-2 mt-2 border-t border-white/10 text-[10px] text-slate-400 leading-snug">
+          Dibuat oleh Heriansyah, S.Si., S.Pd., M.Pd.
+        </div>
       </div>
     </div>
   );
@@ -183,6 +194,13 @@ export const Layout: React.FC<LayoutProps> = ({
         </header>
 
         <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto">{children}</main>
+        <footer className="no-print px-4 sm:px-6 lg:px-8 py-4 border-t border-slate-200 bg-white/70 text-xs text-slate-500 flex flex-col sm:flex-row items-center justify-between gap-2 max-w-7xl w-full mx-auto">
+          <span>AKAR — Aktif, Kontekstual, Aplikatif, dan Reflektif</span>
+          <span>
+            Dikembangkan oleh{' '}
+            <strong className="font-semibold text-slate-700">Heriansyah, S.Si., S.Pd., M.Pd.</strong>
+          </span>
+        </footer>
       </div>
     </div>
   );

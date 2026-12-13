@@ -2,16 +2,18 @@ import React, { useEffect, useState } from 'react';
 import {
   ArrowLeft,
   CheckSquare,
+  Download,
   Eye,
   FileText,
   Image as ImageIcon,
   Paperclip,
+  Printer,
   Save,
   Square,
   Trash2,
   Upload,
 } from 'lucide-react';
-import { apiRequest } from '../api';
+import { apiRequest, downloadImportTemplate } from '../api';
 import type {
   EvidenceItem,
   EvidenceStatus,
@@ -24,13 +26,15 @@ import type {
 } from '../types';
 import { EvidencePreviewModal } from './EvidenceModal';
 
+type SavePostAction = 'detail' | 'pdf' | 'word';
+
 interface MonitoringFormViewProps {
   user: User;
   monitoringId?: number | null;
   presetSchoolId?: number | null;
   presetTeacherId?: number | null;
   onCancel: () => void;
-  onSaved: (monitoringId: number) => void;
+  onSaved: (monitoringId: number, afterSave?: SavePostAction) => void;
 }
 
 interface AspectDraftState {
@@ -313,8 +317,7 @@ export const MonitoringFormView: React.FC<MonitoringFormViewProps> = ({
     }
   }
 
-  async function handleSubmit(e: React.FormEvent) {
-    e.preventDefault();
+  async function submitMonitoring(afterSave: SavePostAction = 'detail') {
     setError('');
 
     if (!schoolId || !teacherId || !monitoringDate || !subjectObserved.trim()) {
@@ -383,13 +386,21 @@ export const MonitoringFormView: React.FC<MonitoringFormViewProps> = ({
         }
       }
 
-      onSaved(savedMonitoring.id);
+      if (afterSave === 'word') {
+        await downloadImportTemplate(savedMonitoring.id);
+      }
+      onSaved(savedMonitoring.id, afterSave);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Gagal menyimpan pemantauan.');
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } finally {
       setSaving(false);
     }
+  }
+
+  function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    void submitMonitoring('detail');
   }
 
   if (loading) {
@@ -423,21 +434,39 @@ export const MonitoringFormView: React.FC<MonitoringFormViewProps> = ({
           </div>
         </div>
 
-        <div className="flex items-center gap-2.5 shrink-0">
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
           <button
             type="button"
             onClick={onCancel}
-            className="px-4 py-2 rounded-lg border border-slate-300 bg-white text-sm font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
+            className="px-3.5 py-2 rounded-lg border border-slate-300 bg-white text-sm font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
           >
             Batal
           </button>
           <button
+            type="button"
+            disabled={saving}
+            onClick={() => void submitMonitoring('word')}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 disabled:opacity-60 text-slate-700 text-sm font-medium cursor-pointer whitespace-nowrap"
+          >
+            <Download className="w-4 h-4 text-[#15803D]" />
+            <span>Simpan &amp; Unduh Word</span>
+          </button>
+          <button
+            type="button"
+            disabled={saving}
+            onClick={() => void submitMonitoring('pdf')}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#0F2942] hover:bg-[#163859] disabled:opacity-60 text-white text-sm font-semibold cursor-pointer whitespace-nowrap"
+          >
+            <Printer className="w-4 h-4" />
+            <span>Simpan &amp; Cetak PDF</span>
+          </button>
+          <button
             type="submit"
             disabled={saving}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#15803D] hover:bg-[#166534] disabled:opacity-60 text-white text-sm font-semibold cursor-pointer"
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#15803D] hover:bg-[#166534] disabled:opacity-60 text-white text-sm font-semibold cursor-pointer whitespace-nowrap"
           >
             <Save className="w-4 h-4" />
-            <span>{saving ? 'Menyimpan...' : 'Simpan Pemantauan'}</span>
+            <span>{saving ? 'Menyimpan...' : 'Simpan'}</span>
           </button>
         </div>
       </div>
@@ -900,7 +929,7 @@ export const MonitoringFormView: React.FC<MonitoringFormViewProps> = ({
         </div>
       </section>
 
-      <div className="flex items-center justify-end gap-3 pt-2">
+      <div className="flex flex-wrap items-center justify-end gap-2.5 pt-2">
         <button
           type="button"
           onClick={onCancel}
@@ -909,12 +938,30 @@ export const MonitoringFormView: React.FC<MonitoringFormViewProps> = ({
           Batal
         </button>
         <button
+          type="button"
+          disabled={saving}
+          onClick={() => void submitMonitoring('word')}
+          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 disabled:opacity-60 text-slate-700 text-sm font-medium cursor-pointer"
+        >
+          <Download className="w-4 h-4 text-[#15803D]" />
+          <span>Simpan &amp; Unduh Word (.docx)</span>
+        </button>
+        <button
+          type="button"
+          disabled={saving}
+          onClick={() => void submitMonitoring('pdf')}
+          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-[#0F2942] hover:bg-[#163859] disabled:opacity-60 text-white text-sm font-semibold cursor-pointer"
+        >
+          <Printer className="w-4 h-4" />
+          <span>Simpan &amp; Cetak PDF</span>
+        </button>
+        <button
           type="submit"
           disabled={saving}
           className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-[#15803D] hover:bg-[#166534] disabled:opacity-60 text-white text-sm font-semibold cursor-pointer"
         >
           <Save className="w-4 h-4" />
-          <span>{saving ? 'Menyimpan...' : 'Simpan Seluruh Aspek Pemantauan'}</span>
+          <span>{saving ? 'Menyimpan...' : 'Simpan Pemantauan'}</span>
         </button>
       </div>
 

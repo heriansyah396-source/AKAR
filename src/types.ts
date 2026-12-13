@@ -247,3 +247,71 @@ export const COACHING_PRODUCTS_LIST: Array<{ key: string; label: string }> = [
   { key: 'rencana_tindak_lanjut', label: 'Rencana tindak lanjut yang terukur.' },
 ];
 
+export interface ComputationalAnalysis {
+  id: number;
+  school_id: number;
+  teacher_id: number;
+  supervisor_id: number;
+  monitoring_id: number | null;
+  session_date: string;
+  subject_name: string;
+  class_name: string;
+  supervision_case: string;
+  ct_decomposition: string;
+  ct_pattern_recognition: string;
+  ct_abstraction: string;
+  ct_algorithmic_thinking: string;
+  reflection: string;
+  school_name: string;
+  school_npsn?: string;
+  school_level?: string;
+  school_address?: string;
+  principal_name?: string;
+  teacher_name: string;
+  teacher_nip?: string;
+  supervisor_name: string;
+  supervisor_nip?: string;
+  supervisor_role?: UserRole;
+  created_at: string;
+  updated_at: string;
+}
+
+export const CT_STAGES_LIST: Array<{
+  key:
+    | 'ct_decomposition'
+    | 'ct_pattern_recognition'
+    | 'ct_abstraction'
+    | 'ct_algorithmic_thinking';
+  label: string;
+  placeholder: string;
+}> = [
+  {
+    key: 'ct_decomposition',
+    label: 'Decomposition (memecah masalah)',
+    placeholder:
+      'Uraikan pemecahan masalah kepengawasan/pembelajaran menjadi bagian-bagian kecil yang lebih spesifik dan mudah dikelola...',
+  },
+  {
+    key: 'ct_pattern_recognition',
+    label: 'Pattern recognition (mengenal pola)',
+    placeholder:
+      'Identifikasi pola berulang, kecenderungan kendala guru/murid, atau kesamaan penyebab yang muncul dari hasil observasi...',
+  },
+  {
+    key: 'ct_abstraction',
+    label: 'Abstraction (Menyaring informasi yg relevan)',
+    placeholder:
+      'Saring informasi paling penting dan fokus pada akar masalah inti yang berdampak langsung pada proses belajar murid...',
+  },
+  {
+    key: 'ct_algorithmic_thinking',
+    label: 'Algorithmic thinking (Berfikir menggunakan langkah logis)',
+    placeholder:
+      'Susun langkah penyelesaian secara runtut, logis, terukur, dan aplikatif untuk diterapkan guru bersama pengawas...',
+  },
+];
+
+export const CT_REFLECTION_PROMPT =
+  'Bagaimana penerapan tahapan Computational Thinking ini membantu Bapak/Ibu melihat pola masalah kepengawasan secara lebih terstruktur dibandingkan dengan pendekatan yang biasa Anda gunakan selama ini?';
+
+
