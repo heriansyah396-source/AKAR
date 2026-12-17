@@ -231,9 +231,10 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                 <div>
                   <h2 className="text-xl font-bold text-slate-900">Verifikasi Email Diperlukan</h2>
                   <p className="mt-1 text-sm text-slate-600 leading-relaxed">
-                    Buka kotak masuk{' '}
+                    Firebase telah mengirimkan tautan verifikasi ke{' '}
                     <span className="font-semibold text-slate-900">{pendingVerificationEmail}</span>{' '}
-                    dan klik tautan verifikasi dari Firebase agar database cloud dapat diakses.
+                    (periksa Kotak Masuk atau Spam). Klik tautan tersebut satu kali lalu tekan tombol
+                    di bawah ini.
                   </p>
                 </div>
               </div>

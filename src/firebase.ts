@@ -1,6 +1,5 @@
 import { initializeApp } from 'firebase/app';
 import {
-  createUserWithEmailAndPassword,
   getAuth,
   GoogleAuthProvider,
   onAuthStateChanged,
@@ -114,12 +113,13 @@ export async function signInWithGoogle(): Promise<FirebaseUser> {
 
 export async function signInWithEmail(email: string, password: string): Promise<FirebaseUser> {
   const result = await signInWithEmailAndPassword(auth, email.trim().toLowerCase(), password);
-  return result.user;
-}
-
-export async function registerWithEmail(email: string, password: string): Promise<FirebaseUser> {
-  const result = await createUserWithEmailAndPassword(auth, email.trim().toLowerCase(), password);
-  await sendEmailVerification(result.user);
+  if (!result.user.emailVerified) {
+    try {
+      await sendEmailVerification(result.user);
+    } catch {
+      // Ignore rate-limit or transient errors; user can trigger resend manually
+    }
+  }
   return result.user;
 }
 
