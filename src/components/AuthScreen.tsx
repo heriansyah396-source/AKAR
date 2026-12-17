@@ -39,7 +39,7 @@ function mapAuthErrorMessage(err: unknown, mode: AuthMode): string {
     raw.includes('wrong-password') ||
     raw.includes('user-not-found')
   ) {
-    return 'Email atau kata sandi salah. Jika akun ini sebelumnya login lewat Google, klik "Lupa Kata Sandi" untuk membuat kata sandi baru atau gunakan tombol Masuk Google.';
+    return 'Email atau kata sandi tidak cocok. Jika akun ini sebelumnya login lewat Google, klik "Masuk dengan Akun Google" lalu tekan tombol "Atur Sandi" di pojok kanan atas untuk menyetel kata sandi Anda — atau gunakan "Lupa Kata Sandi".';
   }
   if (raw.includes('email-already-in-use')) {
     return 'Email ini sudah terdaftar. Silakan masuk langsung, gunakan "Lupa Kata Sandi" bila belum punya password, atau klik Masuk dengan Akun Google.';

@@ -307,6 +307,74 @@ service cloud.firestore {
         && data.reflection is string && data.reflection.size() <= 5000;
     }
 
+    function isValidEssentialMapping(data) {
+      return data.keys().hasAll([
+          'school_id', 'school_name', 'school_npsn', 'school_level', 'school_address', 'principal_name',
+          'teacher_id', 'teacher_name', 'teacher_nip', 'teacher_email',
+          'supervisor_id', 'supervisor_name', 'supervisor_nip', 'supervisor_role',
+          'session_date', 'subject_name', 'grade_level',
+          'cp_text', 'cp_competencies', 'cp_scope',
+          'tp_1', 'tp_2', 'tp_3',
+          'selected_tp_key', 'selected_tp_text',
+          'main_concept_urgency', 'main_concept_continuity', 'main_concept_relevance', 'main_concept_conclusion',
+          'mindmap_center', 'mindmap_branches',
+          'concept_factual', 'concept_conceptual', 'concept_procedural', 'concept_metacognitive',
+          'guide_confirmed', 'guide_notes',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'school_id', 'school_name', 'school_npsn', 'school_level', 'school_address', 'principal_name',
+          'teacher_id', 'teacher_name', 'teacher_nip', 'teacher_email',
+          'supervisor_id', 'supervisor_name', 'supervisor_nip', 'supervisor_role',
+          'session_date', 'subject_name', 'grade_level',
+          'cp_text', 'cp_competencies', 'cp_scope',
+          'tp_1', 'tp_2', 'tp_3',
+          'selected_tp_key', 'selected_tp_text',
+          'main_concept_urgency', 'main_concept_continuity', 'main_concept_relevance', 'main_concept_conclusion',
+          'mindmap_center', 'mindmap_branches',
+          'concept_factual', 'concept_conceptual', 'concept_procedural', 'concept_metacognitive',
+          'guide_confirmed', 'guide_notes',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.school_id)
+        && data.school_name is string && data.school_name.size() <= 160
+        && data.school_npsn is string && data.school_npsn.size() <= 30
+        && data.school_level is string && data.school_level.size() <= 20
+        && data.school_address is string && data.school_address.size() <= 400
+        && data.principal_name is string && data.principal_name.size() <= 120
+        && isValidId(data.teacher_id)
+        && data.teacher_name is string && data.teacher_name.size() <= 120
+        && data.teacher_nip is string && data.teacher_nip.size() <= 40
+        && data.teacher_email is string && data.teacher_email.size() <= 150 && data.teacher_email == data.teacher_email.lower()
+        && data.supervisor_id is string && data.supervisor_id.size() <= 128
+        && data.supervisor_name is string && data.supervisor_name.size() <= 120
+        && data.supervisor_nip is string && data.supervisor_nip.size() <= 40
+        && data.supervisor_role in ['pengawas', 'kepala_sekolah', 'guru']
+        && data.session_date is string && data.session_date.size() >= 8 && data.session_date.size() <= 20
+        && data.subject_name is string && data.subject_name.size() <= 140
+        && data.grade_level is string && data.grade_level.size() <= 80
+        && data.cp_text is string && data.cp_text.size() <= 4000
+        && data.cp_competencies is string && data.cp_competencies.size() <= 3000
+        && data.cp_scope is string && data.cp_scope.size() <= 3000
+        && data.tp_1 is string && data.tp_1.size() <= 2000
+        && data.tp_2 is string && data.tp_2.size() <= 2000
+        && data.tp_3 is string && data.tp_3.size() <= 2000
+        && data.selected_tp_key is string && data.selected_tp_key.size() <= 40
+        && data.selected_tp_text is string && data.selected_tp_text.size() <= 2000
+        && data.main_concept_urgency is string && data.main_concept_urgency.size() <= 2500
+        && data.main_concept_continuity is string && data.main_concept_continuity.size() <= 2500
+        && data.main_concept_relevance is string && data.main_concept_relevance.size() <= 2500
+        && data.main_concept_conclusion is string && data.main_concept_conclusion.size() <= 2500
+        && data.mindmap_center is string && data.mindmap_center.size() <= 300
+        && data.mindmap_branches is list && data.mindmap_branches.size() >= 1 && data.mindmap_branches.size() <= 8 && data.mindmap_branches[0] is map
+        && data.concept_factual is string && data.concept_factual.size() <= 3000
+        && data.concept_conceptual is string && data.concept_conceptual.size() <= 3000
+        && data.concept_procedural is string && data.concept_procedural.size() <= 3000
+        && data.concept_metacognitive is string && data.concept_metacognitive.size() <= 3000
+        && data.guide_confirmed is bool
+        && data.guide_notes is string && data.guide_notes.size() <= 3000;
+    }
+
     // ---------- COLLECTION RULES ----------
 
     // 1. Connection Test Doc
@@ -587,6 +655,50 @@ service cloud.firestore {
           'ct_abstraction', 'ct_algorithmic_thinking', 'reflection', 'updatedAt'
         ]);
       allow delete: if isValidId(analysisId) && isSchoolManager(existing().school_id);
+    }
+
+    // 9. Essential Material Mappings
+    match /essential_material_mappings/{mappingId} {
+      allow get: if isValidId(mappingId) && (
+        isPengawas()
+        || (isKepalaSekolah() && existing().school_id == userSchoolId())
+        || (isGuru() && existing().teacher_email == authEmail())
+      );
+      allow list: if isPengawas()
+        || (isKepalaSekolah() && existing().school_id == userSchoolId())
+        || (isGuru() && existing().teacher_email == authEmail());
+      allow create: if isSignedIn()
+        && isValidId(mappingId)
+        && isValidEssentialMapping(incoming())
+        && isSchoolManager(incoming().school_id)
+        && incoming().supervisor_id == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/schools/$(incoming().school_id))
+        && exists(/databases/$(database)/documents/teachers/$(incoming().teacher_id))
+        && get(/databases/$(database)/documents/teachers/$(incoming().teacher_id)).data.school_id == incoming().school_id;
+      allow update: if isSignedIn()
+        && isValidId(mappingId)
+        && isValidEssentialMapping(incoming())
+        && isSchoolManager(existing().school_id)
+        && incoming().school_id == existing().school_id
+        && incoming().teacher_id == existing().teacher_id
+        && incoming().supervisor_id == existing().supervisor_id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'school_name', 'school_npsn', 'school_level', 'school_address', 'principal_name',
+          'teacher_name', 'teacher_nip', 'teacher_email',
+          'session_date', 'subject_name', 'grade_level',
+          'cp_text', 'cp_competencies', 'cp_scope',
+          'tp_1', 'tp_2', 'tp_3',
+          'selected_tp_key', 'selected_tp_text',
+          'main_concept_urgency', 'main_concept_continuity', 'main_concept_relevance', 'main_concept_conclusion',
+          'mindmap_center', 'mindmap_branches',
+          'concept_factual', 'concept_conceptual', 'concept_procedural', 'concept_metacognitive',
+          'guide_confirmed', 'guide_notes', 'updatedAt'
+        ]);
+      allow delete: if isValidId(mappingId) && isSchoolManager(existing().school_id);
     }
   }
 }

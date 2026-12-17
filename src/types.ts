@@ -332,3 +332,83 @@ export const CT_STAGES_LIST: Array<{
 
 export const CT_REFLECTION_PROMPT =
   'Bagaimana penerapan tahapan Computational Thinking ini membantu Bapak/Ibu melihat pola masalah kepengawasan secara lebih terstruktur dibandingkan dengan pendekatan yang biasa Anda gunakan selama ini?';
+
+export interface EssentialMindmapBranch {
+  topic: string;
+  subtopics: string;
+}
+
+export interface EssentialMaterialMapping {
+  id: string;
+  school_id: string;
+  teacher_id: string;
+  supervisor_id: string;
+  session_date: string;
+  subject_name: string;
+  grade_level: string;
+  cp_text: string;
+  cp_competencies: string;
+  cp_scope: string;
+  tp_1: string;
+  tp_2: string;
+  tp_3: string;
+  selected_tp_key: string;
+  selected_tp_text: string;
+  main_concept_urgency: string;
+  main_concept_continuity: string;
+  main_concept_relevance: string;
+  main_concept_conclusion: string;
+  mindmap_center: string;
+  mindmap_branches: EssentialMindmapBranch[];
+  concept_factual: string;
+  concept_conceptual: string;
+  concept_procedural: string;
+  concept_metacognitive: string;
+  guide_confirmed: boolean;
+  guide_notes: string;
+  school_name: string;
+  school_npsn?: string;
+  school_level?: string;
+  school_address?: string;
+  principal_name?: string;
+  teacher_name: string;
+  teacher_nip?: string;
+  teacher_email?: string;
+  supervisor_name: string;
+  supervisor_nip?: string;
+  supervisor_role?: UserRole;
+  created_at: string;
+  updated_at: string;
+}
+
+export const ESSENTIAL_CONCEPT_CATEGORIES: Array<{
+  key:
+    | 'concept_factual'
+    | 'concept_conceptual'
+    | 'concept_procedural'
+    | 'concept_metacognitive';
+  label: string;
+  hint: string;
+}> = [
+  {
+    key: 'concept_factual',
+    label: 'Faktual',
+    hint: 'Istilah, simbol, data, fakta dasar, atau elemen konkret yang perlu diketahui murid.',
+  },
+  {
+    key: 'concept_conceptual',
+    label: 'Konseptual',
+    hint: 'Prinsip, teori, klasifikasi, hubungan antarkonsep, atau generalisasi utama.',
+  },
+  {
+    key: 'concept_procedural',
+    label: 'Prosedural',
+    hint: 'Langkah sistematis, metode, algoritma, teknik, atau keterampilan praktik murid.',
+  },
+  {
+    key: 'concept_metacognitive',
+    label: 'Metakognisi',
+    hint: 'Kesadaran belajar, strategi pemantauan diri, dan refleksi cara berpikir murid.',
+  },
+];
+

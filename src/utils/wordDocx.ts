@@ -20,6 +20,8 @@ import {
   type CoachingReflection,
   type CoachingTask1Row,
   type ComputationalAnalysis,
+  type EssentialMaterialMapping,
+  type EssentialMindmapBranch,
   type EvidenceStatus,
   type MonitoringFull,
   type School,
@@ -1513,3 +1515,690 @@ export async function parseComputationalDocxFile(
     reflection: singleBoxes[1] || '',
   };
 }
+
+// ---------- 4. ESSENTIAL MATERIAL MAPPING DOCX EXPORT & PARSE ----------
+
+export interface EssentialMappingDocxPayload {
+  id?: string;
+  schoolDisplay: string;
+  teacherDisplay: string;
+  sessionDate: string;
+  subjectName: string;
+  gradeLevel: string;
+  supervisorName: string;
+  cpText: string;
+  cpCompetencies: string;
+  cpScope: string;
+  tp1: string;
+  tp2: string;
+  tp3: string;
+  selectedTpKey: string;
+  selectedTpText: string;
+  mainConceptUrgency: string;
+  mainConceptContinuity: string;
+  mainConceptRelevance: string;
+  mainConceptConclusion: string;
+  mindmapCenter: string;
+  mindmapBranches: EssentialMindmapBranch[];
+  conceptFactual: string;
+  conceptConceptual: string;
+  conceptProcedural: string;
+  conceptMetacognitive: string;
+  guideConfirmed: boolean;
+  guideNotes: string;
+}
+
+export async function downloadEssentialMappingDocx(
+  payload: EssentialMappingDocxPayload | EssentialMaterialMapping,
+  isTemplate = false
+): Promise<void> {
+  const data: EssentialMappingDocxPayload =
+    'cp_text' in payload
+      ? {
+          id: payload.id,
+          schoolDisplay: payload.school_npsn
+            ? `${payload.school_name} (${payload.school_npsn})`
+            : payload.school_name,
+          teacherDisplay: payload.teacher_nip
+            ? `${payload.teacher_name} (${payload.teacher_nip})`
+            : payload.teacher_name,
+          sessionDate: payload.session_date,
+          subjectName: payload.subject_name,
+          gradeLevel: payload.grade_level,
+          supervisorName: payload.supervisor_name,
+          cpText: payload.cp_text,
+          cpCompetencies: payload.cp_competencies,
+          cpScope: payload.cp_scope,
+          tp1: payload.tp_1,
+          tp2: payload.tp_2,
+          tp3: payload.tp_3,
+          selectedTpKey: payload.selected_tp_key,
+          selectedTpText: payload.selected_tp_text,
+          mainConceptUrgency: payload.main_concept_urgency,
+          mainConceptContinuity: payload.main_concept_continuity,
+          mainConceptRelevance: payload.main_concept_relevance,
+          mainConceptConclusion: payload.main_concept_conclusion,
+          mindmapCenter: payload.mindmap_center,
+          mindmapBranches: payload.mindmap_branches,
+          conceptFactual: payload.concept_factual,
+          conceptConceptual: payload.concept_conceptual,
+          conceptProcedural: payload.concept_procedural,
+          conceptMetacognitive: payload.concept_metacognitive,
+          guideConfirmed: payload.guide_confirmed,
+          guideNotes: payload.guide_notes,
+        }
+      : payload;
+
+  const identityTable = new Table({
+    width: { size: 100, type: WidthType.PERCENTAGE },
+    borders: TABLE_BORDERS,
+    rows: [
+      ['ID Pemetaan', data.id || '(Kosongkan jika baru)'],
+      ['Sekolah / NPSN', data.schoolDisplay],
+      ['Nama Guru / NIP', data.teacherDisplay],
+      ['Tanggal Sesi (YYYY-MM-DD)', data.sessionDate],
+      ['Mata Pelajaran', data.subjectName],
+      ['Jenjang / Fase / Kelas', data.gradeLevel],
+      ['Pengawas / Pembina', data.supervisorName],
+    ].map(
+      ([k, v]) =>
+        new TableRow({
+          children: [
+            new TableCell({
+              width: { size: 34, type: WidthType.PERCENTAGE },
+              shading: { type: ShadingType.CLEAR, fill: 'F1F5F9' },
+              children: makeCellParagraphs(k, true, '0F2942', 19),
+            }),
+            new TableCell({
+              width: { size: 66, type: WidthType.PERCENTAGE },
+              children: makeCellParagraphs(v || ' ', false, '0F172A', 19),
+            }),
+          ],
+        })
+    ),
+  });
+
+  const cpTable = new Table({
+    width: { size: 100, type: WidthType.PERCENTAGE },
+    borders: TABLE_BORDERS,
+    rows: [
+      new TableRow({
+        tableHeader: true,
+        children: [
+          new TableCell({
+            width: { size: 34, type: WidthType.PERCENTAGE },
+            shading: { type: ShadingType.CLEAR, fill: '0F2942' },
+            children: makeCellParagraphs('CP', true, 'FFFFFF', 18),
+          }),
+          new TableCell({
+            width: { size: 33, type: WidthType.PERCENTAGE },
+            shading: { type: ShadingType.CLEAR, fill: '0F2942' },
+            children: makeCellParagraphs('Kompetensi', true, 'FFFFFF', 18),
+          }),
+          new TableCell({
+            width: { size: 33, type: WidthType.PERCENTAGE },
+            shading: { type: ShadingType.CLEAR, fill: '0F2942' },
+            children: makeCellParagraphs('Lingkup Materi', true, 'FFFFFF', 18),
+          }),
+        ],
+      }),
+      new TableRow({
+        children: [
+          new TableCell({
+            width: { size: 34, type: WidthType.PERCENTAGE },
+            children: makeCellParagraphs(data.cpText || ' ', false, '0F172A', 18),
+          }),
+          new TableCell({
+            width: { size: 33, type: WidthType.PERCENTAGE },
+            children: makeCellParagraphs(data.cpCompetencies || ' ', false, '0F172A', 18),
+          }),
+          new TableCell({
+            width: { size: 33, type: WidthType.PERCENTAGE },
+            children: makeCellParagraphs(data.cpScope || ' ', false, '0F172A', 18),
+          }),
+        ],
+      }),
+    ],
+  });
+
+  const tpTable = new Table({
+    width: { size: 100, type: WidthType.PERCENTAGE },
+    borders: TABLE_BORDERS,
+    rows: [
+      ['a. TP 1', data.tp1],
+      ['b. TP 2', data.tp2],
+      ['c. TP 3', data.tp3],
+      ['3. TP Terpilih untuk Analisis', `${data.selectedTpKey || 'TP 1'}${data.selectedTpText ? ` — ${data.selectedTpText}` : ''}`],
+    ].map(
+      ([k, v]) =>
+        new TableRow({
+          children: [
+            new TableCell({
+              width: { size: 30, type: WidthType.PERCENTAGE },
+              shading: { type: ShadingType.CLEAR, fill: 'F8FAFC' },
+              children: makeCellParagraphs(k, true, '0F2942', 19),
+            }),
+            new TableCell({
+              width: { size: 70, type: WidthType.PERCENTAGE },
+              children: makeCellParagraphs(v || ' ', false, '0F172A', 19),
+            }),
+          ],
+        })
+    ),
+  });
+
+  const mainConceptTable = new Table({
+    width: { size: 100, type: WidthType.PERCENTAGE },
+    borders: TABLE_BORDERS,
+    rows: [
+      new TableRow({
+        tableHeader: true,
+        children: [
+          new TableCell({
+            width: { size: 25, type: WidthType.PERCENTAGE },
+            shading: { type: ShadingType.CLEAR, fill: '0F2942' },
+            children: makeCellParagraphs('Urgensi (Mengapa penting?)', true, 'FFFFFF', 18),
+          }),
+          new TableCell({
+            width: { size: 25, type: WidthType.PERCENTAGE },
+            shading: { type: ShadingType.CLEAR, fill: '0F2942' },
+            children: makeCellParagraphs('Kontinuitas (Kaitannya dengan materi lain)', true, 'FFFFFF', 18),
+          }),
+          new TableCell({
+            width: { size: 25, type: WidthType.PERCENTAGE },
+            shading: { type: ShadingType.CLEAR, fill: '0F2942' },
+            children: makeCellParagraphs('Relevansi (Kaitannya dengan dunia nyata)', true, 'FFFFFF', 18),
+          }),
+          new TableCell({
+            width: { size: 25, type: WidthType.PERCENTAGE },
+            shading: { type: ShadingType.CLEAR, fill: '0F2942' },
+            children: makeCellParagraphs('Kesimpulan Materi Utama', true, 'FFFFFF', 18),
+          }),
+        ],
+      }),
+      new TableRow({
+        children: [
+          new TableCell({
+            width: { size: 25, type: WidthType.PERCENTAGE },
+            children: makeCellParagraphs(data.mainConceptUrgency || ' ', false, '0F172A', 18),
+          }),
+          new TableCell({
+            width: { size: 25, type: WidthType.PERCENTAGE },
+            children: makeCellParagraphs(data.mainConceptContinuity || ' ', false, '0F172A', 18),
+          }),
+          new TableCell({
+            width: { size: 25, type: WidthType.PERCENTAGE },
+            children: makeCellParagraphs(data.mainConceptRelevance || ' ', false, '0F172A', 18),
+          }),
+          new TableCell({
+            width: { size: 25, type: WidthType.PERCENTAGE },
+            children: makeCellParagraphs(data.mainConceptConclusion || ' ', false, '0F172A', 18),
+          }),
+        ],
+      }),
+    ],
+  });
+
+  const branches = data.mindmapBranches.length > 0 ? data.mindmapBranches : [{ topic: '', subtopics: '' }];
+  const mindmapTable = new Table({
+    width: { size: 100, type: WidthType.PERCENTAGE },
+    borders: TABLE_BORDERS,
+    rows: [
+      new TableRow({
+        children: [
+          new TableCell({
+            width: { size: 35, type: WidthType.PERCENTAGE },
+            shading: { type: ShadingType.CLEAR, fill: '0F2942' },
+            children: makeCellParagraphs('Pusat Mindmap (Konsep Utama)', true, 'FFFFFF', 19),
+          }),
+          new TableCell({
+            width: { size: 65, type: WidthType.PERCENTAGE },
+            shading: { type: ShadingType.CLEAR, fill: 'F1F5F9' },
+            children: makeCellParagraphs(data.mindmapCenter || ' ', true, '0F2942', 19),
+          }),
+        ],
+      }),
+      new TableRow({
+        tableHeader: true,
+        children: [
+          new TableCell({
+            width: { size: 35, type: WidthType.PERCENTAGE },
+            shading: { type: ShadingType.CLEAR, fill: '15803D' },
+            children: makeCellParagraphs('Cabang Utama Mindmap', true, 'FFFFFF', 18),
+          }),
+          new TableCell({
+            width: { size: 65, type: WidthType.PERCENTAGE },
+            shading: { type: ShadingType.CLEAR, fill: '15803D' },
+            children: makeCellParagraphs('Sub-cabang / Rincian Materi', true, 'FFFFFF', 18),
+          }),
+        ],
+      }),
+      ...branches.map(
+        (b) =>
+          new TableRow({
+            children: [
+              new TableCell({
+                width: { size: 35, type: WidthType.PERCENTAGE },
+                shading: { type: ShadingType.CLEAR, fill: 'F8FAFC' },
+                children: makeCellParagraphs(b.topic || ' ', true, '0F2942', 18),
+              }),
+              new TableCell({
+                width: { size: 65, type: WidthType.PERCENTAGE },
+                children: makeCellParagraphs(b.subtopics || ' ', false, '0F172A', 18),
+              }),
+            ],
+          })
+      ),
+    ],
+  });
+
+  const conceptTable = new Table({
+    width: { size: 100, type: WidthType.PERCENTAGE },
+    borders: TABLE_BORDERS,
+    rows: [
+      new TableRow({
+        tableHeader: true,
+        children: [
+          new TableCell({
+            width: { size: 25, type: WidthType.PERCENTAGE },
+            shading: { type: ShadingType.CLEAR, fill: '0F2942' },
+            children: makeCellParagraphs('Faktual', true, 'FFFFFF', 19),
+          }),
+          new TableCell({
+            width: { size: 25, type: WidthType.PERCENTAGE },
+            shading: { type: ShadingType.CLEAR, fill: '0F2942' },
+            children: makeCellParagraphs('Konseptual', true, 'FFFFFF', 19),
+          }),
+          new TableCell({
+            width: { size: 25, type: WidthType.PERCENTAGE },
+            shading: { type: ShadingType.CLEAR, fill: '0F2942' },
+            children: makeCellParagraphs('Prosedural', true, 'FFFFFF', 19),
+          }),
+          new TableCell({
+            width: { size: 25, type: WidthType.PERCENTAGE },
+            shading: { type: ShadingType.CLEAR, fill: '0F2942' },
+            children: makeCellParagraphs('Metakognisi', true, 'FFFFFF', 19),
+          }),
+        ],
+      }),
+      new TableRow({
+        children: [
+          new TableCell({
+            width: { size: 25, type: WidthType.PERCENTAGE },
+            children: makeCellParagraphs(data.conceptFactual || ' ', false, '0F172A', 18),
+          }),
+          new TableCell({
+            width: { size: 25, type: WidthType.PERCENTAGE },
+            children: makeCellParagraphs(data.conceptConceptual || ' ', false, '0F172A', 18),
+          }),
+          new TableCell({
+            width: { size: 25, type: WidthType.PERCENTAGE },
+            children: makeCellParagraphs(data.conceptProcedural || ' ', false, '0F172A', 18),
+          }),
+          new TableCell({
+            width: { size: 25, type: WidthType.PERCENTAGE },
+            children: makeCellParagraphs(data.conceptMetacognitive || ' ', false, '0F172A', 18),
+          }),
+        ],
+      }),
+    ],
+  });
+
+  const guideTable = new Table({
+    width: { size: 100, type: WidthType.PERCENTAGE },
+    borders: TABLE_BORDERS,
+    rows: [
+      ['Status Konfirmasi Panduan Mapel', data.guideConfirmed ? 'Sudah Dikonfirmasi' : 'Belum Dikonfirmasi'],
+      ['Catatan Konfirmasi & Penyelarasan', data.guideNotes],
+    ].map(
+      ([k, v]) =>
+        new TableRow({
+          children: [
+            new TableCell({
+              width: { size: 34, type: WidthType.PERCENTAGE },
+              shading: { type: ShadingType.CLEAR, fill: 'F8FAFC' },
+              children: makeCellParagraphs(k, true, '0F2942', 19),
+            }),
+            new TableCell({
+              width: { size: 66, type: WidthType.PERCENTAGE },
+              children: makeCellParagraphs(v || ' ', false, '0F172A', 19),
+            }),
+          ],
+        })
+    ),
+  });
+
+  const doc = new Document({
+    sections: [
+      {
+        properties: { page: { margin: { top: 720, bottom: 720, left: 720, right: 720 } } },
+        children: [
+          new Paragraph({
+            alignment: AlignmentType.CENTER,
+            spacing: { after: 60 },
+            children: [
+              new TextRun({
+                text: 'PEMETAAN MATERI ESENSIAL BERDASARKAN CAPAIAN PEMBELAJARAN — AKAR',
+                bold: true,
+                size: 23,
+                color: '0F2942',
+                font: 'Calibri',
+              }),
+            ],
+          }),
+          new Paragraph({
+            alignment: AlignmentType.CENTER,
+            spacing: { after: 180 },
+            children: [
+              new TextRun({
+                text: 'Pembinaan Guru dalam Memetakan Materi Esensial Sesuai Perkembangan Kognitif Murid',
+                italics: true,
+                size: 18,
+                color: '15803D',
+                font: 'Calibri',
+              }),
+            ],
+          }),
+          identityTable,
+          new Paragraph({
+            spacing: { before: 200, after: 60 },
+            children: [
+              new TextRun({
+                text: '1. Analisis Capaian Pembelajaran (CP)',
+                bold: true,
+                size: 21,
+                color: '0F2942',
+                font: 'Calibri',
+              }),
+            ],
+          }),
+          cpTable,
+          new Paragraph({
+            spacing: { before: 200, after: 60 },
+            children: [
+              new TextRun({
+                text: '2. Menentukan Tujuan Pembelajaran (TP) & 3. Pilihan TP Dianalisis',
+                bold: true,
+                size: 21,
+                color: '0F2942',
+                font: 'Calibri',
+              }),
+            ],
+          }),
+          tpTable,
+          new Paragraph({
+            spacing: { before: 200, after: 60 },
+            children: [
+              new TextRun({
+                text: '4. Identifikasi Materi Utama (Konsep Utama)',
+                bold: true,
+                size: 21,
+                color: '0F2942',
+                font: 'Calibri',
+              }),
+            ],
+          }),
+          mainConceptTable,
+          new Paragraph({
+            spacing: { before: 200, after: 60 },
+            children: [
+              new TextRun({
+                text: '5. Peta Materi Esensial (Mindmap)',
+                bold: true,
+                size: 21,
+                color: '0F2942',
+                font: 'Calibri',
+              }),
+            ],
+          }),
+          mindmapTable,
+          new Paragraph({
+            spacing: { before: 200, after: 60 },
+            children: [
+              new TextRun({
+                text: '6. Pemecahan Submateri Berdasarkan Jenis Konsep',
+                bold: true,
+                size: 21,
+                color: '0F2942',
+                font: 'Calibri',
+              }),
+            ],
+          }),
+          conceptTable,
+          new Paragraph({
+            spacing: { before: 200, after: 60 },
+            children: [
+              new TextRun({
+                text: '7. Konfirmasi dengan Panduan Mata Pelajaran',
+                bold: true,
+                size: 21,
+                color: '0F2942',
+                font: 'Calibri',
+              }),
+            ],
+          }),
+          guideTable,
+          new Paragraph({
+            alignment: AlignmentType.CENTER,
+            spacing: { before: 240, after: 40 },
+            children: [
+              new TextRun({
+                text: 'AKAR (Aktif, Kontekstual, Aplikatif, dan Reflektif) · Dikembangkan oleh Heriansyah, S.Si., S.Pd., M.Pd.',
+                italics: true,
+                size: 16,
+                color: '64748B',
+                font: 'Calibri',
+              }),
+            ],
+          }),
+        ],
+      },
+    ],
+  });
+
+  const blob = await Packer.toBlob(doc);
+  const filename = data.id
+    ? `${isTemplate ? 'format-impor-' : ''}pemetaan-materi-esensial-akar-${data.id.slice(0, 8)}.docx`
+    : 'format-impor-pemetaan-materi-esensial-akar.docx';
+  triggerBlobDownload(blob, filename);
+}
+
+export interface ParsedEssentialMappingDocx {
+  mappingId: string;
+  schoolField: { label: string; code: string };
+  teacherField: { label: string; code: string };
+  sessionDate: string;
+  subjectName: string;
+  gradeLevel: string;
+  cpText: string;
+  cpCompetencies: string;
+  cpScope: string;
+  tp1: string;
+  tp2: string;
+  tp3: string;
+  selectedTpKey: string;
+  selectedTpText: string;
+  mainConceptUrgency: string;
+  mainConceptContinuity: string;
+  mainConceptRelevance: string;
+  mainConceptConclusion: string;
+  mindmapCenter: string;
+  mindmapBranches: EssentialMindmapBranch[];
+  conceptFactual: string;
+  conceptConceptual: string;
+  conceptProcedural: string;
+  conceptMetacognitive: string;
+  guideConfirmed: boolean;
+  guideNotes: string;
+}
+
+export async function parseEssentialMappingDocxFile(
+  file: File
+): Promise<ParsedEssentialMappingDocx> {
+  const docXml = await readDocxXml(file);
+  const tables = extractTablesFromDocumentXml(docXml);
+
+  const cpTable = tables.find(
+    (tbl) =>
+      tbl.length >= 2 &&
+      tbl[0].length >= 3 &&
+      tbl[0][0].toLowerCase().trim() === 'cp' &&
+      tbl[0][1].toLowerCase().includes('kompetensi')
+  );
+
+  if (!cpTable) {
+    throw new Error(
+      'Tabel 1 (Analisis CP: CP, Kompetensi, Lingkup Materi) tidak ditemukan dalam berkas Word. Gunakan Format Impor Word resmi.'
+    );
+  }
+
+  const idTable = tables.find(
+    (tbl) =>
+      tbl !== cpTable &&
+      tbl.some((r) => r.length >= 2 && r[0].toLowerCase().includes('id pemetaan'))
+  );
+  const idMap = new Map<string, string>();
+  if (idTable) {
+    for (const r of idTable) {
+      if (r.length >= 2) idMap.set(r[0].toLowerCase(), r[1].trim());
+    }
+  }
+  const getIdField = (prefix: string): string => {
+    for (const [k, v] of idMap.entries()) {
+      if (k.includes(prefix)) return v;
+    }
+    return '';
+  };
+
+  const rawId = getIdField('id pemetaan');
+  const mappingId = rawId && !rawId.toLowerCase().includes('kosongkan') ? rawId.trim() : '';
+  const schoolField = stripParenCode(getIdField('sekolah'));
+  const teacherField = stripParenCode(getIdField('guru'));
+  const sessionDate =
+    normalizeDateInput(getIdField('tanggal')) || new Date().toISOString().slice(0, 10);
+  const subjectName = getIdField('mata pelajaran').slice(0, 140);
+  const gradeLevel = getIdField('jenjang').slice(0, 80);
+
+  const tpTable = tables.find(
+    (tbl) =>
+      tbl !== cpTable &&
+      tbl !== idTable &&
+      tbl.some((r) => r.length >= 2 && r[0].toLowerCase().includes('tp 1'))
+  );
+  const getTpVal = (needle: string): string => {
+    if (!tpTable) return '';
+    const row = tpTable.find((r) => (r[0] || '').toLowerCase().includes(needle));
+    return (row?.[1] || '').trim().slice(0, 2000);
+  };
+
+  const tp1 = getTpVal('tp 1');
+  const tp2 = getTpVal('tp 2');
+  const tp3 = getTpVal('tp 3');
+  const selectedRaw = getTpVal('tp terpilih');
+  let selectedTpKey = 'TP 1';
+  let selectedTpText = selectedRaw;
+  const dashSplit = selectedRaw.split('—');
+  if (dashSplit.length >= 2) {
+    selectedTpKey = dashSplit[0].trim().slice(0, 40) || 'TP 1';
+    selectedTpText = dashSplit.slice(1).join('—').trim().slice(0, 2000);
+  } else if (/^tp\s*[123]/i.test(selectedRaw)) {
+    selectedTpKey = selectedRaw.slice(0, 4).toUpperCase().replace(/\s+/, ' ');
+  }
+
+  const mainConceptTable = tables.find(
+    (tbl) =>
+      tbl !== cpTable &&
+      tbl !== idTable &&
+      tbl !== tpTable &&
+      tbl.length >= 2 &&
+      tbl[0].length >= 4 &&
+      tbl[0][0].toLowerCase().includes('urgensi')
+  );
+
+  const mindmapTable = tables.find(
+    (tbl) =>
+      tbl !== cpTable &&
+      tbl !== idTable &&
+      tbl !== tpTable &&
+      tbl !== mainConceptTable &&
+      tbl.some((r) => r.length >= 2 && r[0].toLowerCase().includes('pusat mindmap'))
+  );
+
+  let mindmapCenter = '';
+  const mindmapBranches: EssentialMindmapBranch[] = [];
+  if (mindmapTable) {
+    for (const r of mindmapTable) {
+      const col0 = (r[0] || '').toLowerCase();
+      if (col0.includes('pusat mindmap')) {
+        mindmapCenter = (r[1] || '').trim().slice(0, 300);
+      } else if (!col0.includes('cabang utama mindmap') && (r[0]?.trim() || r[1]?.trim())) {
+        if (mindmapBranches.length < 8) {
+          mindmapBranches.push({
+            topic: (r[0] || '').trim().slice(0, 200),
+            subtopics: (r[1] || '').trim().slice(0, 800),
+          });
+        }
+      }
+    }
+  }
+  if (mindmapBranches.length === 0) {
+    mindmapBranches.push({ topic: '', subtopics: '' });
+  }
+
+  const conceptTable = tables.find(
+    (tbl) =>
+      tbl !== cpTable &&
+      tbl !== idTable &&
+      tbl !== tpTable &&
+      tbl !== mainConceptTable &&
+      tbl !== mindmapTable &&
+      tbl.length >= 2 &&
+      tbl[0].length >= 4 &&
+      tbl[0][0].toLowerCase().includes('faktual')
+  );
+
+  const guideTable = tables.find(
+    (tbl) =>
+      tbl !== cpTable &&
+      tbl !== idTable &&
+      tbl !== tpTable &&
+      tbl !== mainConceptTable &&
+      tbl !== mindmapTable &&
+      tbl !== conceptTable &&
+      tbl.some((r) => r.length >= 2 && r[0].toLowerCase().includes('konfirmasi'))
+  );
+  const statusVal = (guideTable?.[0]?.[1] || '').toLowerCase();
+  const guideConfirmed =
+    statusVal.includes('sudah') || statusVal.includes('ya') || statusVal.includes('sesuai');
+  const guideNotes = (guideTable?.[1]?.[1] || '').trim().slice(0, 3000);
+
+  return {
+    mappingId,
+    schoolField,
+    teacherField,
+    sessionDate,
+    subjectName,
+    gradeLevel,
+    cpText: (cpTable[1]?.[0] || '').trim().slice(0, 4000),
+    cpCompetencies: (cpTable[1]?.[1] || '').trim().slice(0, 3000),
+    cpScope: (cpTable[1]?.[2] || '').trim().slice(0, 3000),
+    tp1,
+    tp2,
+    tp3,
+    selectedTpKey,
+    selectedTpText,
+    mainConceptUrgency: (mainConceptTable?.[1]?.[0] || '').trim().slice(0, 2500),
+    mainConceptContinuity: (mainConceptTable?.[1]?.[1] || '').trim().slice(0, 2500),
+    mainConceptRelevance: (mainConceptTable?.[1]?.[2] || '').trim().slice(0, 2500),
+    mainConceptConclusion: (mainConceptTable?.[1]?.[3] || '').trim().slice(0, 2500),
+    mindmapCenter,
+    mindmapBranches,
+    conceptFactual: (conceptTable?.[1]?.[0] || '').trim().slice(0, 3000),
+    conceptConceptual: (conceptTable?.[1]?.[1] || '').trim().slice(0, 3000),
+    conceptProcedural: (conceptTable?.[1]?.[2] || '').trim().slice(0, 3000),
+    conceptMetacognitive: (conceptTable?.[1]?.[3] || '').trim().slice(0, 3000),
+    guideConfirmed,
+    guideNotes,
+  };
+}
+

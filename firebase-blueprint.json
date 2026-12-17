@@ -300,6 +300,66 @@
         "supervision_case", "ct_decomposition", "ct_pattern_recognition", "ct_abstraction", "ct_algorithmic_thinking", "reflection",
         "createdAt", "updatedAt"
       ]
+    },
+    "EssentialMaterialMapping": {
+      "title": "EssentialMaterialMapping",
+      "description": "Systematic essential material mapping from CP, TP, main concept, mindmap, 4 concept categories, and subject guide confirmation.",
+      "type": "object",
+      "properties": {
+        "school_id": { "type": "string", "maxLength": 128 },
+        "school_name": { "type": "string", "maxLength": 160 },
+        "school_npsn": { "type": "string", "maxLength": 30 },
+        "school_level": { "type": "string", "maxLength": 20 },
+        "school_address": { "type": "string", "maxLength": 400 },
+        "principal_name": { "type": "string", "maxLength": 120 },
+        "teacher_id": { "type": "string", "maxLength": 128 },
+        "teacher_name": { "type": "string", "maxLength": 120 },
+        "teacher_nip": { "type": "string", "maxLength": 40 },
+        "teacher_email": { "type": "string", "maxLength": 150 },
+        "supervisor_id": { "type": "string", "maxLength": 128 },
+        "supervisor_name": { "type": "string", "maxLength": 120 },
+        "supervisor_nip": { "type": "string", "maxLength": 40 },
+        "supervisor_role": { "type": "string", "enum": ["pengawas", "kepala_sekolah", "guru"] },
+        "session_date": { "type": "string", "maxLength": 20 },
+        "subject_name": { "type": "string", "maxLength": 140 },
+        "grade_level": { "type": "string", "maxLength": 80 },
+        "cp_text": { "type": "string", "maxLength": 4000 },
+        "cp_competencies": { "type": "string", "maxLength": 3000 },
+        "cp_scope": { "type": "string", "maxLength": 3000 },
+        "tp_1": { "type": "string", "maxLength": 2000 },
+        "tp_2": { "type": "string", "maxLength": 2000 },
+        "tp_3": { "type": "string", "maxLength": 2000 },
+        "selected_tp_key": { "type": "string", "maxLength": 40 },
+        "selected_tp_text": { "type": "string", "maxLength": 2000 },
+        "main_concept_urgency": { "type": "string", "maxLength": 2500 },
+        "main_concept_continuity": { "type": "string", "maxLength": 2500 },
+        "main_concept_relevance": { "type": "string", "maxLength": 2500 },
+        "main_concept_conclusion": { "type": "string", "maxLength": 2500 },
+        "mindmap_center": { "type": "string", "maxLength": 300 },
+        "mindmap_branches": { "type": "array", "description": "Bounded 1-8 mindmap branches" },
+        "concept_factual": { "type": "string", "maxLength": 3000 },
+        "concept_conceptual": { "type": "string", "maxLength": 3000 },
+        "concept_procedural": { "type": "string", "maxLength": 3000 },
+        "concept_metacognitive": { "type": "string", "maxLength": 3000 },
+        "guide_confirmed": { "type": "boolean" },
+        "guide_notes": { "type": "string", "maxLength": 3000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "school_id", "school_name", "school_npsn", "school_level", "school_address", "principal_name",
+        "teacher_id", "teacher_name", "teacher_nip", "teacher_email",
+        "supervisor_id", "supervisor_name", "supervisor_nip", "supervisor_role",
+        "session_date", "subject_name", "grade_level",
+        "cp_text", "cp_competencies", "cp_scope",
+        "tp_1", "tp_2", "tp_3",
+        "selected_tp_key", "selected_tp_text",
+        "main_concept_urgency", "main_concept_continuity", "main_concept_relevance", "main_concept_conclusion",
+        "mindmap_center", "mindmap_branches",
+        "concept_factual", "concept_conceptual", "concept_procedural", "concept_metacognitive",
+        "guide_confirmed", "guide_notes",
+        "createdAt", "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -334,6 +394,10 @@
     "/computational_analyses/{analysisId}": {
       "schema": { "$ref": "#/entities/ComputationalAnalysis" },
       "description": "Computational Thinking case analyses (Telaah Kasus, 4 CT Stages, Refleksi)."
+    },
+    "/essential_material_mappings/{mappingId}": {
+      "schema": { "$ref": "#/entities/EssentialMaterialMapping" },
+      "description": "Essential material mapping records (CP analysis, TP, main concept, mindmap, 4 concept categories, subject guide confirmation)."
     }
   }
 }

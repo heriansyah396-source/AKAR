@@ -22,6 +22,8 @@ import {
   type CoachingTask1Row,
   type ComputationalAnalysis,
   type DashboardData,
+  type EssentialMaterialMapping,
+  type EssentialMindmapBranch,
   type EvidenceItem,
   type EvidenceStatus,
   type FollowUpRow,
@@ -38,6 +40,7 @@ import {
 import {
   parseCoachingDocxFile,
   parseComputationalDocxFile,
+  parseEssentialMappingDocxFile,
   parseMonitoringDocxFile,
 } from '../utils/wordDocx';
 
@@ -2047,4 +2050,318 @@ export async function importComputationalFromDocx(
   return { id: created.id, createdCount: 1, updatedCount: 0 };
 }
 
+// ---------- ESSENTIAL MATERIAL MAPPINGS ----------
+
+function normalizeMindmapBranches(raw: unknown): EssentialMindmapBranch[] {
+  const arr = Array.isArray(raw) ? raw : [];
+  const cleaned = arr
+    .slice(0, 8)
+    .map((item) => {
+      const obj = (item && typeof item === 'object' ? item : {}) as Record<string, unknown>;
+      return {
+        topic: trimMax(obj.topic, 200),
+        subtopics: trimMax(obj.subtopics, 800),
+      };
+    });
+  return cleaned.length > 0 ? cleaned : [{ topic: '', subtopics: '' }];
+}
+
+function mapEssentialMappingDoc(
+  id: string,
+  data: Record<string, unknown>
+): EssentialMaterialMapping {
+  const roleRaw = String(data.supervisor_role || 'pengawas');
+  const supervisorRole: UserRole =
+    roleRaw === 'kepala_sekolah' || roleRaw === 'guru' ? roleRaw : 'pengawas';
+
+  return {
+    id,
+    school_id: String(data.school_id || ''),
+    teacher_id: String(data.teacher_id || ''),
+    supervisor_id: String(data.supervisor_id || ''),
+    session_date: String(data.session_date || ''),
+    subject_name: String(data.subject_name || ''),
+    grade_level: String(data.grade_level || ''),
+    cp_text: String(data.cp_text || ''),
+    cp_competencies: String(data.cp_competencies || ''),
+    cp_scope: String(data.cp_scope || ''),
+    tp_1: String(data.tp_1 || ''),
+    tp_2: String(data.tp_2 || ''),
+    tp_3: String(data.tp_3 || ''),
+    selected_tp_key: String(data.selected_tp_key || 'TP 1'),
+    selected_tp_text: String(data.selected_tp_text || ''),
+    main_concept_urgency: String(data.main_concept_urgency || ''),
+    main_concept_continuity: String(data.main_concept_continuity || ''),
+    main_concept_relevance: String(data.main_concept_relevance || ''),
+    main_concept_conclusion: String(data.main_concept_conclusion || ''),
+    mindmap_center: String(data.mindmap_center || ''),
+    mindmap_branches: normalizeMindmapBranches(data.mindmap_branches),
+    concept_factual: String(data.concept_factual || ''),
+    concept_conceptual: String(data.concept_conceptual || ''),
+    concept_procedural: String(data.concept_procedural || ''),
+    concept_metacognitive: String(data.concept_metacognitive || ''),
+    guide_confirmed: Boolean(data.guide_confirmed),
+    guide_notes: String(data.guide_notes || ''),
+    school_name: String(data.school_name || ''),
+    school_npsn: String(data.school_npsn || ''),
+    school_level: String(data.school_level || ''),
+    school_address: String(data.school_address || ''),
+    principal_name: String(data.principal_name || ''),
+    teacher_name: String(data.teacher_name || ''),
+    teacher_nip: String(data.teacher_nip || ''),
+    teacher_email: String(data.teacher_email || ''),
+    supervisor_name: String(data.supervisor_name || ''),
+    supervisor_nip: String(data.supervisor_nip || ''),
+    supervisor_role: supervisorRole,
+    created_at: toIso(data.createdAt),
+    updated_at: toIso(data.updatedAt),
+  };
+}
+
+export async function listEssentialMappings(
+  user: User,
+  q?: string
+): Promise<EssentialMaterialMapping[]> {
+  const path = 'essential_material_mappings';
+  const constraints: QueryConstraint[] = [];
+  if (user.role === 'kepala_sekolah') {
+    if (!user.school_id) return [];
+    constraints.push(where('school_id', '==', user.school_id));
+  } else if (user.role === 'guru') {
+    constraints.push(where('teacher_email', '==', user.email.trim().toLowerCase()));
+  }
+  constraints.push(limit(LIST_LIMIT));
+
+  let items: EssentialMaterialMapping[] = [];
+  try {
+    const snap = await getDocs(query(collection(db, path), ...constraints));
+    items = snap.docs.map((d) => mapEssentialMappingDoc(d.id, d.data() as Record<string, unknown>));
+  } catch (err) {
+    handleFirestoreError(err, OperationType.LIST, path);
+  }
+
+  const needle = (q || '').trim().toLowerCase();
+  if (needle) {
+    items = items.filter(
+      (item) =>
+        item.school_name.toLowerCase().includes(needle) ||
+        item.teacher_name.toLowerCase().includes(needle) ||
+        item.subject_name.toLowerCase().includes(needle) ||
+        item.cp_text.toLowerCase().includes(needle) ||
+        item.main_concept_conclusion.toLowerCase().includes(needle)
+    );
+  }
+  return items.sort((a, b) => b.session_date.localeCompare(a.session_date));
+}
+
+export async function getEssentialMapping(id: string): Promise<EssentialMaterialMapping> {
+  try {
+    const snap = await getDoc(doc(db, 'essential_material_mappings', id));
+    if (!snap.exists()) throw new Error('Data pemetaan materi esensial tidak ditemukan.');
+    return mapEssentialMappingDoc(snap.id, snap.data() as Record<string, unknown>);
+  } catch (err) {
+    if (err instanceof Error && err.message.includes('tidak ditemukan')) throw err;
+    handleFirestoreError(err, OperationType.GET, `essential_material_mappings/${id}`);
+  }
+}
+
+export async function saveEssentialMapping(
+  user: User,
+  payload: Omit<
+    EssentialMaterialMapping,
+    | 'id'
+    | 'supervisor_id'
+    | 'school_name'
+    | 'teacher_name'
+    | 'supervisor_name'
+    | 'created_at'
+    | 'updated_at'
+  > & { id?: string | null }
+): Promise<EssentialMaterialMapping> {
+  const path = 'essential_material_mappings';
+  const schoolId =
+    user.role === 'kepala_sekolah' ? user.school_id || '' : trimMax(payload.school_id, 128);
+  const teacherId = trimMax(payload.teacher_id, 128);
+  const sessionDate = trimMax(payload.session_date, 20);
+
+  if (!schoolId || !teacherId || !sessionDate) {
+    throw new Error('Sekolah, guru, dan tanggal sesi wajib diisi.');
+  }
+
+  let sSnap, tSnap;
+  try {
+    [sSnap, tSnap] = await Promise.all([
+      getDoc(doc(db, 'schools', schoolId)),
+      getDoc(doc(db, 'teachers', teacherId)),
+    ]);
+  } catch (err) {
+    handleFirestoreError(err, OperationType.GET, `schools/${schoolId}`);
+  }
+
+  if (!sSnap.exists()) throw new Error('Data sekolah tidak ditemukan.');
+  if (!tSnap.exists()) throw new Error('Data guru tidak ditemukan.');
+
+  const sData = sSnap.data() as Record<string, unknown>;
+  const tData = tSnap.data() as Record<string, unknown>;
+  if (String(tData.school_id || '') !== schoolId) {
+    throw new Error('Guru tidak ditemukan pada sekolah yang dipilih.');
+  }
+
+  const commonFields = {
+    school_name: trimMax(sData.name, 160),
+    school_npsn: trimMax(sData.npsn, 30),
+    school_level: trimMax(sData.level, 20),
+    school_address: trimMax(sData.address, 400),
+    principal_name: trimMax(sData.principal_name, 120),
+    teacher_name: trimMax(tData.name, 120),
+    teacher_nip: trimMax(tData.nip, 40),
+    teacher_email: trimMax(tData.email, 150).toLowerCase(),
+    session_date: sessionDate,
+    subject_name: trimMax(payload.subject_name, 140),
+    grade_level: trimMax(payload.grade_level, 80),
+    cp_text: trimMax(payload.cp_text, 4000),
+    cp_competencies: trimMax(payload.cp_competencies, 3000),
+    cp_scope: trimMax(payload.cp_scope, 3000),
+    tp_1: trimMax(payload.tp_1, 2000),
+    tp_2: trimMax(payload.tp_2, 2000),
+    tp_3: trimMax(payload.tp_3, 2000),
+    selected_tp_key: trimMax(payload.selected_tp_key || 'TP 1', 40),
+    selected_tp_text: trimMax(payload.selected_tp_text, 2000),
+    main_concept_urgency: trimMax(payload.main_concept_urgency, 2500),
+    main_concept_continuity: trimMax(payload.main_concept_continuity, 2500),
+    main_concept_relevance: trimMax(payload.main_concept_relevance, 2500),
+    main_concept_conclusion: trimMax(payload.main_concept_conclusion, 2500),
+    mindmap_center: trimMax(payload.mindmap_center, 300),
+    mindmap_branches: normalizeMindmapBranches(payload.mindmap_branches),
+    concept_factual: trimMax(payload.concept_factual, 3000),
+    concept_conceptual: trimMax(payload.concept_conceptual, 3000),
+    concept_procedural: trimMax(payload.concept_procedural, 3000),
+    concept_metacognitive: trimMax(payload.concept_metacognitive, 3000),
+    guide_confirmed: Boolean(payload.guide_confirmed),
+    guide_notes: trimMax(payload.guide_notes, 3000),
+  };
+
+  if (payload.id) {
+    try {
+      await updateDoc(doc(db, path, payload.id), {
+        ...commonFields,
+        updatedAt: serverTimestamp(),
+      });
+      return await getEssentialMapping(payload.id);
+    } catch (err) {
+      handleFirestoreError(err, OperationType.UPDATE, `${path}/${payload.id}`);
+    }
+  } else {
+    try {
+      const ref = await addDoc(collection(db, path), {
+        school_id: schoolId,
+        teacher_id: teacherId,
+        supervisor_id: user.id,
+        supervisor_name: trimMax(user.name, 120),
+        supervisor_nip: trimMax(user.nip, 40),
+        supervisor_role: user.role,
+        ...commonFields,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+      return await getEssentialMapping(ref.id);
+    } catch (err) {
+      handleFirestoreError(err, OperationType.CREATE, path);
+    }
+  }
+}
+
+export async function deleteEssentialMapping(id: string): Promise<void> {
+  try {
+    await deleteDoc(doc(db, 'essential_material_mappings', id));
+  } catch (err) {
+    handleFirestoreError(err, OperationType.DELETE, `essential_material_mappings/${id}`);
+  }
+}
+
+export async function importEssentialMappingFromDocx(
+  user: User,
+  file: File
+): Promise<{ id: string; createdCount: number; updatedCount: number }> {
+  if (user.role === 'guru') {
+    throw new Error(
+      'Hanya Pengawas atau Kepala Sekolah yang dapat mengimpor Pemetaan Materi Esensial.'
+    );
+  }
+
+  const parsed = await parseEssentialMappingDocxFile(file);
+
+  if (parsed.mappingId) {
+    const existing = await getEssentialMapping(parsed.mappingId);
+    const updated = await saveEssentialMapping(user, {
+      id: existing.id,
+      school_id: existing.school_id,
+      teacher_id: existing.teacher_id,
+      session_date: parsed.sessionDate || existing.session_date,
+      subject_name: parsed.subjectName || existing.subject_name,
+      grade_level: parsed.gradeLevel || existing.grade_level,
+      cp_text: parsed.cpText || existing.cp_text,
+      cp_competencies: parsed.cpCompetencies || existing.cp_competencies,
+      cp_scope: parsed.cpScope || existing.cp_scope,
+      tp_1: parsed.tp1 || existing.tp_1,
+      tp_2: parsed.tp2 || existing.tp_2,
+      tp_3: parsed.tp3 || existing.tp_3,
+      selected_tp_key: parsed.selectedTpKey || existing.selected_tp_key,
+      selected_tp_text: parsed.selectedTpText || existing.selected_tp_text,
+      main_concept_urgency: parsed.mainConceptUrgency || existing.main_concept_urgency,
+      main_concept_continuity:
+        parsed.mainConceptContinuity || existing.main_concept_continuity,
+      main_concept_relevance: parsed.mainConceptRelevance || existing.main_concept_relevance,
+      main_concept_conclusion:
+        parsed.mainConceptConclusion || existing.main_concept_conclusion,
+      mindmap_center: parsed.mindmapCenter || existing.mindmap_center,
+      mindmap_branches: parsed.mindmapBranches,
+      concept_factual: parsed.conceptFactual || existing.concept_factual,
+      concept_conceptual: parsed.conceptConceptual || existing.concept_conceptual,
+      concept_procedural: parsed.conceptProcedural || existing.concept_procedural,
+      concept_metacognitive: parsed.conceptMetacognitive || existing.concept_metacognitive,
+      guide_confirmed: parsed.guideConfirmed,
+      guide_notes: parsed.guideNotes || existing.guide_notes,
+    });
+    return { id: updated.id, createdCount: 0, updatedCount: 1 };
+  }
+
+  const { school, teacher } = await resolveSchoolAndTeacherForImport(
+    user,
+    parsed.schoolField,
+    parsed.teacherField
+  );
+
+  const created = await saveEssentialMapping(user, {
+    school_id: school.id,
+    teacher_id: teacher.id,
+    session_date: parsed.sessionDate,
+    subject_name: parsed.subjectName || teacher.subject,
+    grade_level: parsed.gradeLevel || teacher.grade_level,
+    cp_text: parsed.cpText,
+    cp_competencies: parsed.cpCompetencies,
+    cp_scope: parsed.cpScope,
+    tp_1: parsed.tp1,
+    tp_2: parsed.tp2,
+    tp_3: parsed.tp3,
+    selected_tp_key: parsed.selectedTpKey,
+    selected_tp_text: parsed.selectedTpText,
+    main_concept_urgency: parsed.mainConceptUrgency,
+    main_concept_continuity: parsed.mainConceptContinuity,
+    main_concept_relevance: parsed.mainConceptRelevance,
+    main_concept_conclusion: parsed.mainConceptConclusion,
+    mindmap_center: parsed.mindmapCenter,
+    mindmap_branches: parsed.mindmapBranches,
+    concept_factual: parsed.conceptFactual,
+    concept_conceptual: parsed.conceptConceptual,
+    concept_procedural: parsed.conceptProcedural,
+    concept_metacognitive: parsed.conceptMetacognitive,
+    guide_confirmed: parsed.guideConfirmed,
+    guide_notes: parsed.guideNotes,
+  });
+
+  return { id: created.id, createdCount: 1, updatedCount: 0 };
+}
+
 export { buildDefaultMonitoringDetails };
+

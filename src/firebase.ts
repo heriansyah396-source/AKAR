@@ -1,14 +1,18 @@
 import { initializeApp } from 'firebase/app';
 import {
+  EmailAuthProvider,
   getAuth,
   GoogleAuthProvider,
+  linkWithCredential,
   onAuthStateChanged,
+  reauthenticateWithPopup,
   reload,
   sendEmailVerification,
   sendPasswordResetEmail,
   signInWithEmailAndPassword,
   signInWithPopup,
   signOut,
+  updatePassword,
   type User as FirebaseUser,
 } from 'firebase/auth';
 import {
@@ -139,6 +143,58 @@ export async function reloadCurrentUser(): Promise<FirebaseUser | null> {
   await reload(auth.currentUser);
   await auth.currentUser.getIdToken(true);
   return auth.currentUser;
+}
+
+export function hasPasswordProvider(): boolean {
+  const providers = auth.currentUser?.providerData || [];
+  return providers.some((p) => p.providerId === 'password');
+}
+
+export async function setAccountPassword(newPassword: string): Promise<'linked' | 'updated'> {
+  const current = auth.currentUser;
+  if (!current || !current.email) {
+    throw new Error('Sesi akun tidak ditemukan. Silakan masuk ulang.');
+  }
+  if (newPassword.length < 6) {
+    throw new Error('Kata sandi minimal 6 karakter.');
+  }
+
+  const alreadyHasPassword = current.providerData.some((p) => p.providerId === 'password');
+
+  const applyPassword = async () => {
+    if (alreadyHasPassword) {
+      await updatePassword(current, newPassword);
+      return 'updated' as const;
+    }
+    const credential = EmailAuthProvider.credential(current.email!, newPassword);
+    await linkWithCredential(current, credential);
+    return 'linked' as const;
+  };
+
+  try {
+    return await applyPassword();
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    if (msg.includes('requires-recent-login')) {
+      const hasGoogle = current.providerData.some((p) => p.providerId === 'google.com');
+      if (hasGoogle) {
+        await reauthenticateWithPopup(current, googleProvider);
+        return await applyPassword();
+      }
+      throw new Error('Demi keamanan, silakan keluar lalu masuk ulang terlebih dahulu sebelum mengubah kata sandi.');
+    }
+    if (msg.includes('provider-already-linked')) {
+      await updatePassword(current, newPassword);
+      return 'updated';
+    }
+    if (msg.includes('operation-not-allowed')) {
+      throw new Error('Penyedia Email/Password belum diaktifkan di Firebase Console (Authentication > Sign-in method).');
+    }
+    if (msg.includes('weak-password')) {
+      throw new Error('Kata sandi terlalu lemah. Gunakan minimal 6 karakter.');
+    }
+    throw err;
+  }
 }
 
 export async function logOut(): Promise<void> {

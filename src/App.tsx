@@ -21,6 +21,7 @@ import { MonitoringDetailReportView } from './components/MonitoringDetailReportV
 import { FollowUpsView } from './components/FollowUpsView';
 import { CoachingReflectionsView } from './components/CoachingReflectionsView';
 import { ComputationalAnalysisView } from './components/ComputationalAnalysisView';
+import { EssentialMappingView } from './components/EssentialMappingView';
 
 type MonitoringSubView =
   | { mode: 'list' }
@@ -134,6 +135,8 @@ export default function App() {
         return 'Pembinaan & Refleksi';
       case 'computational':
         return 'Analisis Pemecahan Masalah (CT)';
+      case 'essential_mapping':
+        return 'Pemetaan Materi Esensial';
       case 'users':
         return 'Pengguna & Hak Akses';
       case 'monitoring':
@@ -280,6 +283,8 @@ export default function App() {
       {activeNav === 'coaching' && <CoachingReflectionsView user={user} />}
 
       {activeNav === 'computational' && <ComputationalAnalysisView user={user} />}
+
+      {activeNav === 'essential_mapping' && <EssentialMappingView user={user} />}
 
       {activeNav === 'users' && user.role === 'pengawas' && (
         <UsersView currentUser={user} />
